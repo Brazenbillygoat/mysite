@@ -32,6 +32,10 @@ const parallaxScene = document.querySelector(".top-container");
 const parallaxLayers = document.querySelectorAll(".scene-layer[data-x-start]");
 const sunCharacter = document.querySelector(".sun-character");
 const sunPupils = document.querySelectorAll(".sun-pupil");
+const sunEffects = document.querySelector(".sun-effects");
+const sunAimMarker = document.querySelector(".sun-aim");
+const sunToast = document.querySelector(".sun-toast");
+const sunStatus = document.querySelector(".sun-status");
 const finalSkierRest = document.querySelector(".final-skier-rest");
 const cabinCharacter = document.querySelector(".cabin-character");
 const skier = document.querySelector(".mountain-skier");
@@ -95,7 +99,16 @@ let liftReturn = {
   startedAt: 0,
 };
 
+const sunPokesToFire = 5;
+const sunShotCount = 15;
+const sunShotIntervalMs = 1000 / 1.5;
+const sunWindupMs = 360;
+const sunHitRadius = 12;
+
 let sunAwakened = false;
+let sunPokes = 0;
+let sunVolley = null;
+let sunToastTimer = null;
 let latestMousePosition = null;
 
 let forestBack = null;
@@ -633,52 +646,218 @@ const scheduleSunBlink = () => {
   }, blinkDelay);
 };
 
-const clickIsInsideSun = (event) => {
-  if (!sunCharacter) return false;
+const pointInBounds = (point, bounds, margin = 0) =>
+  point.x >= bounds.left - margin &&
+  point.x <= bounds.right + margin &&
+  point.y >= bounds.top - margin &&
+  point.y <= bounds.bottom + margin;
 
-  const sunBounds = sunCharacter.getBoundingClientRect();
+const pointerPosition = (event) => ({ x: event.clientX, y: event.clientY });
 
+const placeSunEffect = (element, point, scene) => {
+  element.style.transform =
+    "translate(" + (point.x - scene.left) + "px, " + (point.y - scene.top) + "px)";
+};
+
+const announceSun = (message) => {
+  sunStatus.textContent = message;
+};
+
+const clearSunVolley = () => {
+  if (!sunVolley) return;
+  window.cancelAnimationFrame(sunVolley.frame);
+  sunVolley.shots.forEach(({ element }) => element.remove());
+  sunVolley = null;
+  sunAimMarker.hidden = true;
+  sunCharacter.classList.remove("is-firing");
+  sunCharacter.removeAttribute("data-pokes");
+  sunPokes = 0;
+};
+
+const clearSunToast = () => {
+  if (sunToastTimer === null) return;
+  window.clearTimeout(sunToastTimer);
+  sunToastTimer = null;
+  sunToast.hidden = true;
+  parallaxScene.classList.remove("is-sun-toasted");
+};
+
+const showSunToast = (point, scene, followCursor) => {
+  placeSunEffect(sunToast, point, scene);
+  sunToast.hidden = false;
+  parallaxScene.classList.toggle("is-sun-toasted", followCursor);
+  announceSun(followCursor ? "You got toasted!" : "The sun made toast!");
+  sunToastTimer = window.setTimeout(clearSunToast, followCursor ? 10000 : 2500);
+};
+
+const sunCenter = () => {
+  const sun = sunCharacter.getBoundingClientRect();
+  return { x: sun.left + sun.width / 2, y: sun.top + sun.height / 2 };
+};
+
+const fireSunShot = (volley, now, view) => {
+  const center = sunCenter();
+  const origin = {
+    x: Math.min(view.right, Math.max(view.left, center.x)),
+    y: Math.min(view.bottom, Math.max(view.top, center.y)),
+  };
+  const angle = Math.atan2(volley.aim.y - origin.y, volley.aim.x - origin.x);
+  const speed = Math.min(
+    650,
+    Math.max(390, 0.72 * Math.min(window.innerWidth, window.innerHeight))
+  );
+  const element = document.createElement("span");
+  element.className = "sun-fireball";
+  sunEffects.append(element);
+  volley.shots.push({
+    element,
+    origin,
+    previous: origin,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    firedAt: now,
+  });
+  volley.fired += 1;
+  volley.nextShot = now + sunShotIntervalMs;
+  volley.aim = null;
+  sunAimMarker.hidden = true;
+  sunCharacter.classList.remove("is-firing");
+};
+
+const sunShotHitsPointer = (from, to, pointer) => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const fraction = lengthSquared
+    ? Math.min(
+        1,
+        Math.max(0, ((pointer.x - from.x) * dx + (pointer.y - from.y) * dy) / lengthSquared)
+      )
+    : 0;
   return (
-    event.clientX >= sunBounds.left &&
-    event.clientX <= sunBounds.right &&
-    event.clientY >= sunBounds.top &&
-    event.clientY <= sunBounds.bottom
+    Math.hypot(pointer.x - (from.x + dx * fraction), pointer.y - (from.y + dy * fraction)) <=
+    sunHitRadius
   );
 };
 
+const tickSunVolley = (now) => {
+  const volley = sunVolley;
+  const scene = parallaxScene.getBoundingClientRect();
+  const view = {
+    left: Math.max(0, scene.left),
+    right: Math.min(window.innerWidth, scene.right),
+    top: Math.max(0, scene.top),
+    bottom: Math.min(window.innerHeight, scene.bottom),
+  };
+  if (!pointInBounds(volley.pointer, view)) {
+    clearSunVolley();
+    return;
+  }
+
+  if (volley.aim && now >= volley.nextShot) {
+    fireSunShot(volley, now, view);
+  } else if (!volley.aim && volley.fired < sunShotCount && now >= volley.nextShot - sunWindupMs) {
+    volley.aim = volley.pointer;
+    volley.nextShot = now + sunWindupMs;
+    sunAimMarker.hidden = false;
+    sunCharacter.classList.add("is-firing");
+  }
+
+  if (volley.aim) placeSunEffect(sunAimMarker, volley.aim, scene);
+
+  for (const shot of volley.shots) {
+    const age = (now - shot.firedAt) / 1000;
+    const point = { x: shot.origin.x + shot.vx * age, y: shot.origin.y + shot.vy * age };
+    if (sunShotHitsPointer(shot.previous, point, volley.pointer)) {
+      clearSunVolley();
+      showSunToast(volley.pointer, scene, true);
+      return;
+    }
+    shot.previous = point;
+    placeSunEffect(shot.element, point, scene);
+  }
+
+  volley.shots = volley.shots.filter((shot) => {
+    if (pointInBounds(shot.previous, view, sunHitRadius)) return true;
+    shot.element.remove();
+    return false;
+  });
+
+  if (volley.fired === sunShotCount && !volley.shots.length) {
+    clearSunVolley();
+    parallaxScene.classList.add("is-sun-night");
+    sunCharacter.setAttribute("aria-label", "Moon");
+    sunCharacter.setAttribute("aria-disabled", "true");
+    announceSun("You dodged them all. Night has fallen.");
+    return;
+  }
+
+  volley.frame = window.requestAnimationFrame(tickSunVolley);
+};
+
+const pokeSun = (pointer) => {
+  if (
+    sunVolley ||
+    sunToastTimer !== null ||
+    parallaxScene.classList.contains("is-sun-night") ||
+    progressionState.skierState === skierStates.running
+  )
+    return;
+
+  sunPokes += 1;
+  sunCharacter.dataset.pokes = sunPokes;
+  if (!sunAwakened) {
+    sunAwakened = true;
+    sunCharacter.classList.add("is-awakened");
+    sunCharacter.setAttribute("aria-label", "Poke the sun");
+    updateSunPupils();
+    scheduleSunBlink();
+  }
+
+  if (sunPokes < sunPokesToFire) return;
+  if (!pointer || reduceMotion.matches) {
+    const center = sunCenter();
+    const scene = parallaxScene.getBoundingClientRect();
+    showSunToast({ x: center.x, y: center.y + 32 }, scene, false);
+    sunCharacter.removeAttribute("data-pokes");
+    sunPokes = 0;
+    return;
+  }
+
+  sunVolley = { pointer, shots: [], fired: 0, nextShot: 0, aim: null };
+  sunVolley.frame = window.requestAnimationFrame(tickSunVolley);
+};
+
 const handleSunSceneClick = (event) => {
-  if (sunAwakened || !clickIsInsideSun(event)) return;
+  const pointer = pointerPosition(event);
+  if (!pointInBounds(pointer, sunCharacter.getBoundingClientRect())) return;
+  if (
+    !sunCharacter.contains(event.target) &&
+    event.target.closest("a, button, input, [role='button']")
+  ) {
+    return;
+  }
 
-  awakenSun();
-};
-
-const updateSunCursor = (event) => {
-  if (sunAwakened || !parallaxScene) return;
-
-  parallaxScene.style.cursor = clickIsInsideSun(event) ? "pointer" : "";
-};
-
-const awakenSun = () => {
-  if (sunAwakened || !sunCharacter) return;
-
-  sunAwakened = true;
-  sunCharacter.classList.add("is-awakened");
-
-  // Once awake, the sun is decorative again instead of an actionable button.
-  sunCharacter.setAttribute("aria-label", "Awakened sun");
-  sunCharacter.removeAttribute("role");
-  sunCharacter.removeAttribute("tabindex");
-
-  updateSunPupils();
-  scheduleSunBlink();
-  if (parallaxScene) parallaxScene.style.cursor = "";
+  const isMouse =
+    event.pointerType === "mouse" ||
+    (!event.pointerType && event.detail > 0 && window.matchMedia("(any-hover: hover)").matches);
+  pokeSun(isMouse ? pointer : null);
 };
 
 const handleSunKeydown = (event) => {
   if (event.key !== "Enter" && event.key !== " ") return;
-
   event.preventDefault();
-  awakenSun();
+  if (!event.repeat) pokeSun(null);
+};
+
+const trackSunPointer = (event) => {
+  if (event.pointerType !== "mouse") return;
+  const pointer = pointerPosition(event);
+  if (sunVolley) sunVolley.pointer = pointer;
+  if (parallaxScene.classList.contains("is-sun-toasted")) {
+    placeSunEffect(sunToast, pointer, parallaxScene.getBoundingClientRect());
+    sunToast.hidden = false;
+  }
 };
 
 const updateMousePosition = (event) => {
@@ -1072,10 +1251,10 @@ const launchSkierRun = (routeId = "easyMountainRoute") => {
 
   const route = skierRoutes[routeId] || skierRoutes.easyMountainRoute;
 
-  // New run clears the sun's crash reaction because the skier is back on course.
-  if (sunCharacter) {
-    sunCharacter.classList.remove("is-oof");
-  }
+  // The skier takes priority over the toy and the previous crash reaction.
+  clearSunVolley();
+  clearSunToast();
+  if (sunCharacter) sunCharacter.classList.remove("is-oof");
 
   // Light up the active path
   setActivePathMarkers(routeId);
@@ -1456,10 +1635,23 @@ if (parallaxScene && parallaxLayers.length) {
   if (sunCharacter) {
     parallaxScene.addEventListener("click", handleSunSceneClick);
     sunCharacter.addEventListener("keydown", handleSunKeydown);
+    parallaxScene.addEventListener("pointermove", trackSunPointer);
+    parallaxScene.addEventListener("pointerleave", () => {
+      clearSunVolley();
+      if (parallaxScene.classList.contains("is-sun-toasted")) sunToast.hidden = true;
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        clearSunVolley();
+        clearSunToast();
+      }
+    });
+    reduceMotion.addEventListener("change", clearSunVolley);
+    window.addEventListener("scroll", clearSunVolley, { passive: true });
+    window.addEventListener("resize", clearSunVolley);
   }
   // Scroll drives the movement; resize updates the math when hero height changes.
   window.addEventListener("scroll", requestParallaxUpdate);
   window.addEventListener("resize", requestParallaxUpdate);
   window.addEventListener("mousemove", updateMousePosition);
-  window.addEventListener("mousemove", updateSunCursor);
 }

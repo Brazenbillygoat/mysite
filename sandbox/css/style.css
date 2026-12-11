@@ -151,9 +151,125 @@ a:hover {
   z-index: 1;
 }
 
-.sun-character.is-awakened {
-  cursor: default;
+.sun-character:focus-visible {
+  outline: 3px solid #fff7ce;
+  outline-offset: 5px;
+  border-radius: 50%;
+}
+
+.sun-character[data-pokes="2"] .sun-mouth,
+.sun-character[data-pokes="3"] .sun-mouth,
+.sun-character[data-pokes="4"] .sun-mouth {
+  border-bottom: 0;
+  border-top: 3px solid #6f4b1d;
+  border-radius: 999px 999px 0 0;
+}
+
+.sun-character[data-pokes="3"] .sun-img {
+  filter: saturate(1.35) hue-rotate(-12deg);
+}
+
+.sun-character[data-pokes="4"] .sun-img {
+  filter: saturate(1.7) hue-rotate(-27deg);
+}
+
+.sun-character.is-firing .sun-img {
+  filter: saturate(1.7) hue-rotate(-27deg) drop-shadow(0 0 12px #ff6b23);
+}
+
+.sun-effects {
+  inset: 0;
   pointer-events: none;
+  position: absolute;
+  z-index: 10;
+}
+
+.sun-fireball,
+.sun-aim,
+.sun-toast {
+  left: 0;
+  position: absolute;
+  top: 0;
+  translate: -50% -50%;
+}
+
+.sun-fireball {
+  background: radial-gradient(circle at 40% 35%, #fffbc6 10%, #ffc046 45%, #e13c20 76%);
+  border-radius: 50%;
+  box-shadow: 0 0 12px #ff7d35;
+  height: 20px;
+  width: 20px;
+}
+
+.sun-aim {
+  border: 2px dashed #bc3521;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff6da;
+  height: 32px;
+  width: 32px;
+}
+
+.sun-toast {
+  background:
+    radial-gradient(ellipse at 46% 45%, #302525 8%, #4b3029 40%, transparent 65%), #a86642;
+  border: 3px solid #472722;
+  border-radius: 46% 46% 25% 25%;
+  box-shadow: 0 2px 5px #39272280;
+  height: 23px;
+  width: 26px;
+}
+
+.top-container.is-sun-toasted,
+.top-container.is-sun-toasted .sun-character {
+  cursor: none;
+}
+
+.top-container.is-sun-toasted .sun-character:not(.is-oof) .sun-mouth {
+  transform: translateX(-50%) rotate(-13deg);
+}
+
+.top-container.is-sun-night {
+  background:
+    radial-gradient(circle at 12% 21%, #fff7db 1px, transparent 2px),
+    radial-gradient(circle at 31% 14%, #fff7db 1px, transparent 2px),
+    radial-gradient(circle at 44% 33%, #b7d5ed 1px, transparent 2px),
+    radial-gradient(circle at 62% 17%, #fff7db 1px, transparent 2px),
+    radial-gradient(circle at 82% 29%, #b7d5ed 1px, transparent 2px),
+    radial-gradient(circle at 91% 12%, #fff7db 1px, transparent 2px),
+    linear-gradient(180deg, #101b40, #22335d 58%, #48617b);
+}
+
+.is-sun-night .top-cloud,
+.is-sun-night .bottom-cloud,
+.is-sun-night .mountain-img {
+  filter: brightness(0.63) saturate(0.75);
+}
+
+.is-sun-night .sun-character {
+  cursor: default;
+}
+
+.is-sun-night .sun-img {
+  opacity: 0;
+}
+
+.is-sun-night .sun-character::before {
+  background:
+    radial-gradient(circle at 28% 28%, #c8cadd 8%, transparent 9%),
+    radial-gradient(circle at 73% 60%, #c8cadd 7%, transparent 8%),
+    radial-gradient(circle at 42% 75%, #c8cadd 9%, transparent 10%), #ececf3;
+  border-radius: 50%;
+  box-shadow: 0 0 24px #b4c9ff80;
+  content: "";
+  inset: 10%;
+  position: absolute;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sun-face,
+  .sun-eye {
+    transition: none;
+  }
 }
 
 .sun-img {
