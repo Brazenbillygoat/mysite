@@ -142,45 +142,67 @@ a:hover {
 }
 
 .ski-controls {
-  margin: 0.65rem auto 0;
-  padding-inline: 0.75rem;
+  --ski-panel: #142f25;
+  --ski-ink: #fff6da;
+  --ski-action: #f4e8c6;
+  --ski-disabled: #b7c5bc;
+  --ski-focus: #ffe69a;
+
+  background: var(--ski-panel);
+  border-radius: 0.55rem;
+  box-sizing: border-box;
+  color: var(--ski-ink);
+  font:
+    600 1.0625rem / 1.4 system-ui,
+    "Segoe UI",
+    sans-serif;
+  margin: 0.75rem auto 0;
+  max-width: calc(100% - 2rem);
+  overflow-wrap: anywhere;
+  padding: 0.65rem 0.9rem;
+  width: fit-content;
 }
 
 .ski-status {
-  color: #143238;
-  font-size: 0.875rem;
-  font-weight: 600;
+  font: inherit;
   margin: 0;
-}
-
-.is-sun-night .ski-status {
-  color: #fff1c4;
+  padding: 0;
 }
 
 .ski-actions {
-  display: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  justify-content: center;
+  margin-top: 0.55rem;
 }
 
 .ski-actions button {
-  background: #173f2a;
-  border: 1px solid #f4dfac;
+  background: var(--ski-action);
+  border: 1px solid transparent;
   border-radius: 0.35rem;
-  color: #fff6da;
-  font-size: 0.875rem;
-  font-weight: 600;
+  color: var(--ski-panel);
+  font: inherit;
   min-height: 44px;
+  min-width: 44px;
   padding: 0.4rem 0.85rem;
 }
 
-.ski-actions button:focus-visible,
-.cabin-character:focus-visible,
-.lift-terminal:focus-visible {
-  outline: 3px solid #fff0ba;
-  outline-offset: 3px;
+.ski-actions button:focus-visible {
+  outline: 3px solid var(--ski-focus);
+  outline-offset: 2px;
 }
 
 .ski-actions button[aria-disabled="true"] {
-  opacity: 0.8;
+  background: var(--ski-disabled);
+  cursor: default;
+}
+
+.cabin-character:focus-visible,
+.lift-terminal:focus-visible {
+  box-shadow: 0 0 0 2px #142f25;
+  outline: 2px solid #fff6da;
+  outline-offset: 2px;
 }
 
 .sun-character {
@@ -588,6 +610,7 @@ a:hover {
 .cabin-svg {
   display: block;
   height: 100%;
+  overflow: visible;
   width: 100%;
 }
 
@@ -615,8 +638,13 @@ a:hover {
 }
 
 .cabin-smoke {
-  fill: rgba(28, 26, 24, 0.7);
+  fill: #e3ece9;
   opacity: 0;
+  pointer-events: none;
+  stroke: #50666a;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+  transform-origin: 88px 20px;
   transition: opacity 220ms ease;
 }
 
@@ -624,6 +652,18 @@ a:hover {
 .cabin-character.is-lit .cabin-smoke,
 .cabin-character.is-activated .cabin-smoke {
   opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cabin-character.is-smoking .cabin-smoke {
+    animation: cabin-smoke-drift 3s ease-in-out 1;
+  }
+}
+
+@keyframes cabin-smoke-drift {
+  45% {
+    transform: skewX(9deg) scale(1.09);
+  }
 }
 
 .cabin-character.is-lit .cabin-window,
@@ -1158,8 +1198,9 @@ a:hover {
 
 /* Keyboard focus ring for accessibility without changing the visual shape. */
 .route-marker:focus-visible {
-  outline: 3px solid #fff7d6;
-  outline-offset: 3px;
+  box-shadow: 0 0 0 2px #142f25;
+  outline: 2px solid #fff6da;
+  outline-offset: 2px;
 }
 
 .supplies-cabin {
@@ -1335,14 +1376,6 @@ a:hover {
     margin: auto auto 0;
   }
 
-  .ski-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 0.45rem;
-    justify-content: center;
-    margin-top: 0.45rem;
-  }
-
   .cabin-character,
   .route-marker,
   .lift-terminal,
@@ -1366,6 +1399,10 @@ a:hover {
 @media (prefers-reduced-motion: reduce) {
   .mountain-skier.is-skiing .skier-svg {
     animation: none;
+  }
+
+  .cabin-smoke {
+    transition: none;
   }
 }
 
