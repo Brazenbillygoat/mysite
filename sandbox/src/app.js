@@ -1182,6 +1182,7 @@ const createSkiWind = () => {
   let paused = false;
   let frame = null;
   let lastTime = null;
+  let rippleTime = 0;
   let lead = 0;
   let end = 0;
   let speed = 0;
@@ -1191,12 +1192,20 @@ const createSkiWind = () => {
   const draw = () => {
     glyphs.forEach(({ element, offset, width }) => {
       const { x, y, angle } = skiWindPoint(track, lead - offset);
-      element.style.transform = `translate3d(${x - width / 2}px, ${y}px, 0) rotate(${angle}rad)`;
+      // Phase shifts along the phrase so the ripple travels through the letters.
+      const ripple = 5.5 * Math.sin(rippleTime / 510 + offset / 24);
+      const left = x - width / 2 - Math.sin(angle) * ripple;
+      const top = y + Math.cos(angle) * ripple;
+      element.style.transform = `translate3d(${left}px, ${top}px, 0) rotate(${angle}rad)`;
     });
   };
 
   const advance = (now) => {
-    if (lastTime !== null) lead = (lead + (Math.min(now - lastTime, 50) * speed) / 1000) % end;
+    if (lastTime !== null) {
+      const elapsed = Math.min(now - lastTime, 50);
+      lead = (lead + (elapsed * speed) / 1000) % end;
+      rippleTime += elapsed;
+    }
     lastTime = now;
     draw();
     frame = window.requestAnimationFrame(advance);

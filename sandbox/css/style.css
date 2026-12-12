@@ -187,11 +187,13 @@ a:hover {
 }
 
 .ski-wind-flight {
-  color: #142f25;
+  color: #19362f;
   font:
-    italic 700 clamp(1.1rem, 2.15vw, 1.65rem) / 1 system-ui,
-    sans-serif;
+    italic 400 clamp(1.1rem, 2.15vw, 1.65rem) / 1 Georgia,
+    "Times New Roman",
+    serif;
   inset: 0;
+  opacity: 0.84;
   overflow: hidden;
   pointer-events: none;
   position: fixed;
@@ -204,7 +206,7 @@ a:hover {
   position: absolute;
   top: -0.5em;
   white-space: pre;
-  -webkit-text-stroke: 0.2em #fff9ed;
+  -webkit-text-stroke: 0.12em #fff9ed;
 }
 
 .navbar-dark .navbar-nav .ski-wind-toggle {
