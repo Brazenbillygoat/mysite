@@ -142,25 +142,110 @@ a:hover {
 }
 
 .ski-controls {
-  --ski-panel: #142f25;
-  --ski-ink: #fff6da;
-  --ski-action: #f4e8c6;
-  --ski-disabled: #b7c5bc;
-  --ski-focus: #ffe69a;
+  --ski-cloud: #eee5e8;
+  --ski-ink: #142f25;
+  --ski-action: #24483e;
+  --ski-action-ink: #fff9ed;
+  --ski-disabled: #cbd4d1;
+  --ski-wisp: #eaf5f5;
 
-  background: var(--ski-panel);
-  border-radius: 0.55rem;
   box-sizing: border-box;
   color: var(--ski-ink);
   font:
     600 1.0625rem / 1.4 system-ui,
     "Segoe UI",
     sans-serif;
-  margin: 0.75rem auto 0;
-  max-width: calc(100% - 2rem);
+  isolation: isolate;
+  margin: 1.25rem auto 0;
   overflow-wrap: anywhere;
-  padding: 0.65rem 0.9rem;
-  width: fit-content;
+  padding: 1.1rem 1.45rem 1.15rem;
+  position: relative;
+  width: min(23rem, calc(100% - 2rem));
+}
+
+.is-sun-night .ski-controls {
+  --ski-cloud: #dce4f2;
+  --ski-wisp: #b7cfe4;
+}
+
+.ski-controls::before,
+.ski-controls::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  z-index: -1;
+}
+
+.ski-controls::before {
+  background: var(--ski-cloud);
+  border-radius: 44% 48% 35% 42% / 58% 55% 39% 34%;
+  box-shadow: 0 0.25rem 0 #2c566227;
+  inset: 0 -0.2rem;
+}
+
+.ski-controls::after {
+  background:
+    radial-gradient(ellipse 29% 54% at 33% 60%, var(--ski-cloud) 98%, transparent 100%),
+    radial-gradient(ellipse 24% 46% at 67% 70%, var(--ski-cloud) 98%, transparent 100%);
+  inset: -0.95rem 0.35rem 35%;
+}
+
+.ski-wind {
+  inset: 0;
+  pointer-events: none;
+  position: absolute;
+  z-index: -2;
+}
+
+.ski-wind::before,
+.ski-wind::after {
+  border-block-start: 2px solid var(--ski-wisp);
+  border-inline-end: 2px solid var(--ski-wisp);
+  border-radius: 55% 85% 75% 0;
+  block-size: 0.85rem;
+  content: "";
+  inline-size: 4.75rem;
+  opacity: 0.48;
+  position: absolute;
+}
+
+.ski-wind::before {
+  inset-block-start: 36%;
+  inset-inline-start: -1.5rem;
+  rotate: -9deg;
+}
+
+.ski-wind::after {
+  inset-block-end: 23%;
+  inset-inline-end: -1.4rem;
+  rotate: 174deg;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .ski-wind::before,
+  .ski-wind::after {
+    animation: ski-wisp-drift 2.2s ease-in-out 2;
+  }
+
+  .ski-wind::after {
+    animation-delay: -0.55s;
+  }
+}
+
+@keyframes ski-wisp-drift {
+  0% {
+    opacity: 0.15;
+    translate: -0.55rem 0.16rem;
+  }
+
+  45% {
+    opacity: 0.78;
+  }
+
+  100% {
+    opacity: 0.48;
+    translate: 0 0;
+  }
 }
 
 .ski-status {
@@ -180,21 +265,23 @@ a:hover {
 .ski-actions button {
   background: var(--ski-action);
   border: 1px solid transparent;
-  border-radius: 0.35rem;
-  color: var(--ski-panel);
+  border-radius: 999px;
+  color: var(--ski-action-ink);
   font: inherit;
   min-height: 44px;
   min-width: 44px;
-  padding: 0.4rem 0.85rem;
+  padding: 0.4rem 1rem;
 }
 
 .ski-actions button:focus-visible {
-  outline: 3px solid var(--ski-focus);
+  box-shadow: 0 0 0 2px var(--ski-cloud);
+  outline: 3px solid var(--ski-ink);
   outline-offset: 2px;
 }
 
 .ski-actions button[aria-disabled="true"] {
   background: var(--ski-disabled);
+  color: var(--ski-ink);
   cursor: default;
 }
 
