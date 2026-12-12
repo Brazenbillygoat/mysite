@@ -109,6 +109,7 @@ const sunShotIntervalMs = 1000 / 1.5;
 const sunWindupMs = 360;
 const sunHitRadius = 12;
 
+let skiWind = null;
 let sunAwakened = false;
 let sunPokes = 0;
 let sunVolley = null;
@@ -1116,6 +1117,151 @@ const completeCabinProgression = () => {
   }
 };
 
+// SKI WIND
+
+const buildSkiWindTrack = (width, height) => {
+  const base = height * 0.55;
+  const radius = Math.min(76, width * 0.11, height * 0.12);
+  const track = [{ x: -50, y: base, distance: 0 }];
+
+  const add = (x, y) => {
+    const last = track[track.length - 1];
+    track.push({ x, y, distance: last.distance + Math.hypot(x - last.x, y - last.y) });
+  };
+
+  const coastTo = (x, lift) => {
+    const start = track[track.length - 1].x;
+    for (let i = 1; i <= 22; i++) {
+      const t = i / 22;
+      add(start + (x - start) * t, base - lift * Math.sin(Math.PI * t) ** 2);
+    }
+  };
+
+  const loopAt = (x, size) => {
+    for (let i = 1; i <= 48; i++) {
+      const angle = (2 * Math.PI * i) / 48;
+      add(x + size * Math.sin(angle), base - size * (1 - Math.cos(angle)));
+    }
+  };
+
+  coastTo(width * 0.32, radius * 0.55);
+  loopAt(width * 0.32, radius);
+  coastTo(width * 0.68, radius * 0.75);
+  loopAt(width * 0.68, radius * 0.78);
+  coastTo(width + 50, radius * 0.45);
+  return track;
+};
+
+const skiWindPoint = (track, distance) => {
+  let first = 1;
+  let last = track.length - 1;
+  distance = Math.max(0, Math.min(distance, track[last].distance));
+
+  while (first < last) {
+    const middle = Math.floor((first + last) / 2);
+    if (track[middle].distance < distance) first = middle + 1;
+    else last = middle;
+  }
+
+  const start = track[first - 1];
+  const end = track[first];
+  const ratio = (distance - start.distance) / (end.distance - start.distance);
+  return {
+    x: start.x + (end.x - start.x) * ratio,
+    y: start.y + (end.y - start.y) * ratio,
+    angle: Math.atan2(end.y - start.y, end.x - start.x),
+  };
+};
+
+const createSkiWind = () => {
+  const layer = document.querySelector(".ski-wind-flight");
+  const toggle = document.querySelector(".ski-wind-toggle");
+  if (!layer || !toggle) return null;
+
+  let hint = "";
+  let paused = false;
+  let frame = null;
+  let lastTime = null;
+  let lead = 0;
+  let end = 0;
+  let speed = 0;
+  let track = [];
+  let glyphs = [];
+
+  const draw = () => {
+    glyphs.forEach(({ element, offset, width }) => {
+      const { x, y, angle } = skiWindPoint(track, lead - offset);
+      element.style.transform = `translate3d(${x - width / 2}px, ${y}px, 0) rotate(${angle}rad)`;
+    });
+  };
+
+  const advance = (now) => {
+    if (lastTime !== null) lead = (lead + (Math.min(now - lastTime, 50) * speed) / 1000) % end;
+    lastTime = now;
+    draw();
+    frame = window.requestAnimationFrame(advance);
+  };
+
+  const stop = () => {
+    if (frame !== null) window.cancelAnimationFrame(frame);
+    frame = null;
+  };
+
+  const restart = () => {
+    if (layer.hidden || !hint) return;
+    stop();
+
+    const { clientWidth, clientHeight } = document.documentElement;
+    track = buildSkiWindTrack(clientWidth, clientHeight);
+    speed = Math.min(225, Math.max(115, clientWidth * 0.16));
+    const letters = Array.from(hint, (letter) => {
+      const element = document.createElement("span");
+      element.textContent = letter;
+      return element;
+    });
+    layer.replaceChildren(...letters);
+
+    let offset = 0;
+    // The last glyph leads so the phrase reads left to right on a straight stretch.
+    glyphs = letters.reverse().map((element) => {
+      const width = element.getBoundingClientRect().width;
+      const glyph = { element, width, offset: offset + width / 2 };
+      offset += width + 0.8;
+      return glyph;
+    });
+    lead = 0;
+    end = track[track.length - 1].distance + offset;
+    lastTime = null;
+    draw();
+    frame = window.requestAnimationFrame(advance);
+  };
+
+  const sync = () => {
+    const moving = !paused && !reduceMotion.matches;
+    layer.hidden = !moving;
+    document.body.classList.toggle("has-ski-wind", moving);
+    toggle.hidden = reduceMotion.matches;
+    toggle.textContent = moving ? "Pause wind" : "Resume wind";
+    if (moving) restart();
+    else stop();
+  };
+
+  toggle.addEventListener("click", () => {
+    paused = !paused;
+    sync();
+  });
+  reduceMotion.addEventListener("change", sync);
+  window.addEventListener("resize", restart);
+  sync();
+
+  return {
+    setHint(nextHint) {
+      hint = nextHint;
+      restart();
+    },
+  };
+};
+
 // SKIER RUN STATE
 
 // Stop any in-progress skier animation before starting, resetting, crashing, or finishing a run.
@@ -1229,9 +1375,8 @@ const renderSkiControls = () => {
   const [status, label] = getSkiPrompt();
   const { skierState } = progressionState;
   if (skiStatus.textContent !== status) {
-    const hint = document.createElement("span");
-    hint.textContent = status;
-    skiStatus.replaceChildren(hint);
+    skiStatus.textContent = status;
+    skiWind?.setHint(status);
   }
   skiPrimary.textContent = label;
   skiPrimary.setAttribute(
@@ -1674,6 +1819,7 @@ if (parallaxScene && parallaxLayers.length) {
   compactMountainViewport.addEventListener("change", syncSkiSceneTargets);
 
   if (skiControls && skier && cabinCharacter) {
+    skiWind = createSkiWind();
     renderSkiControls();
     skiControls.hidden = false;
     skiPrimary.addEventListener("click", handleSkiPrimary);

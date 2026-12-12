@@ -132,7 +132,7 @@ a:hover {
 
 .text-layer {
   position: relative;
-  z-index: 5;
+  z-index: 8;
 }
 
 .sub-title {
@@ -148,7 +148,6 @@ a:hover {
   --ski-action: #24483e;
   --ski-action-ink: #fff9ed;
   --ski-disabled: #cbd4d1;
-  --ski-wisp: #eaf5f5;
 
   box-sizing: border-box;
   color: var(--ski-ink);
@@ -163,10 +162,6 @@ a:hover {
   pointer-events: none;
   position: relative;
   width: min(22rem, calc(100% - 2rem));
-}
-
-.is-sun-night .ski-controls {
-  --ski-wisp: #b7cfe4;
 }
 
 .ski-controls::before,
@@ -191,83 +186,46 @@ a:hover {
   object-fit: fill;
 }
 
-.ski-wind {
+.ski-wind-flight {
+  color: #142f25;
+  font:
+    italic 700 clamp(1.1rem, 2.15vw, 1.65rem) / 1 system-ui,
+    sans-serif;
   inset: 0;
+  overflow: hidden;
   pointer-events: none;
+  position: fixed;
+  z-index: 7;
+}
+
+.ski-wind-flight span {
+  left: 0;
+  paint-order: stroke fill;
   position: absolute;
-  z-index: -2;
+  top: -0.5em;
+  white-space: pre;
+  -webkit-text-stroke: 0.2em #fff9ed;
 }
 
-.ski-wind::before,
-.ski-wind::after {
-  border-block-start: 2px solid var(--ski-wisp);
-  border-inline-end: 2px solid var(--ski-wisp);
-  border-radius: 55% 85% 75% 0;
-  block-size: 0.85rem;
-  content: "";
-  inline-size: 4.75rem;
-  opacity: 0.48;
-  position: absolute;
+.navbar-dark .navbar-nav .ski-wind-toggle {
+  background: #18352a;
+  border: 0;
+  border-radius: 999px;
+  color: #fff9ed;
+  font:
+    600 0.875rem / 1.2 system-ui,
+    sans-serif;
+  min-height: 44px;
+  padding: 0.45rem 0.8rem;
 }
 
-.ski-wind::before {
-  inset-block-start: 36%;
-  inset-inline-start: -1.5rem;
-  rotate: -9deg;
+.ski-wind-toggle[hidden] {
+  display: none;
 }
 
-.ski-wind::after {
-  inset-block-end: 23%;
-  inset-inline-end: -1.4rem;
-  rotate: 174deg;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .ski-wind::before,
-  .ski-wind::after {
-    animation: ski-wisp-drift 2.2s ease-in-out 2;
-  }
-
-  .ski-wind::after {
-    animation-delay: -0.55s;
-  }
-
-  .ski-status span {
-    animation: ski-hint-on-wind 2.15s cubic-bezier(0.22, 0.61, 0.36, 1) both;
-  }
-}
-
-@keyframes ski-hint-on-wind {
-  0% {
-    rotate: -2deg;
-    translate: -1.25rem 0.2rem;
-  }
-
-  55% {
-    rotate: 0.6deg;
-    translate: 0.24rem -0.12rem;
-  }
-
-  100% {
-    rotate: 0deg;
-    translate: 0 0;
-  }
-}
-
-@keyframes ski-wisp-drift {
-  0% {
-    opacity: 0.15;
-    translate: -0.55rem 0.16rem;
-  }
-
-  45% {
-    opacity: 0.78;
-  }
-
-  100% {
-    opacity: 0.48;
-    translate: 0 0;
-  }
+.ski-wind-toggle:focus-visible {
+  outline: 2px solid #fff9ed;
+  outline-offset: 2px;
 }
 
 .ski-status {
@@ -276,8 +234,14 @@ a:hover {
   padding: 0;
 }
 
-.ski-status span {
-  display: block;
+.has-ski-wind .ski-status {
+  clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
 }
 
 .ski-actions {
@@ -1253,6 +1217,19 @@ a:hover {
 }
 
 @media (width > 1000px) {
+  .has-ski-wind .ski-controls {
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    position: absolute;
+    width: 1px;
+  }
+
+  .has-ski-wind .ski-controls::before,
+  .has-ski-wind .ski-cloud-cap {
+    display: none;
+  }
+
   .route-marker {
     height: 24px;
     width: 24px;
@@ -1512,6 +1489,16 @@ a:hover {
 
   .ski-actions {
     display: flex;
+  }
+
+  .has-ski-wind .ski-controls {
+    --ski-cloud-rise: 2.35rem;
+    max-width: calc(100% - 2rem);
+    width: fit-content;
+  }
+
+  .has-ski-wind .ski-actions {
+    margin-top: 0;
   }
 
   .cabin-character,
