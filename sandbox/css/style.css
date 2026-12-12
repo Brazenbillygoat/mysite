@@ -141,6 +141,48 @@ a:hover {
   transition: opacity 2s;
 }
 
+.ski-controls {
+  margin: 0.65rem auto 0;
+  padding-inline: 0.75rem;
+}
+
+.ski-status {
+  color: #143238;
+  font-size: 0.875rem;
+  font-weight: 600;
+  margin: 0;
+}
+
+.is-sun-night .ski-status {
+  color: #fff1c4;
+}
+
+.ski-actions {
+  display: none;
+}
+
+.ski-actions button {
+  background: #173f2a;
+  border: 1px solid #f4dfac;
+  border-radius: 0.35rem;
+  color: #fff6da;
+  font-size: 0.875rem;
+  font-weight: 600;
+  min-height: 44px;
+  padding: 0.4rem 0.85rem;
+}
+
+.ski-actions button:focus-visible,
+.cabin-character:focus-visible,
+.lift-terminal:focus-visible {
+  outline: 3px solid #fff0ba;
+  outline-offset: 3px;
+}
+
+.ski-actions button[aria-disabled="true"] {
+  opacity: 0.8;
+}
+
 .sun-character {
   cursor: pointer;
   height: 115px;
@@ -682,8 +724,13 @@ a:hover {
   width: 32em;
 }
 
-.lift-terminal:focus {
+.lift-terminal:focus:not(:focus-visible) {
   outline: none;
+}
+
+.lift-terminal:disabled {
+  cursor: default;
+  pointer-events: none;
 }
 
 .lift-terminal-top {
@@ -1288,6 +1335,14 @@ a:hover {
     margin: auto auto 0;
   }
 
+  .ski-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.45rem;
+    justify-content: center;
+    margin-top: 0.45rem;
+  }
+
   .cabin-character,
   .route-marker,
   .lift-terminal,
@@ -1305,6 +1360,12 @@ a:hover {
 
   50% {
     transform: translateY(-1.6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mountain-skier.is-skiing .skier-svg {
+    animation: none;
   }
 }
 

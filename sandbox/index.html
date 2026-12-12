@@ -118,6 +118,13 @@
       <div class="text-layer">
         <h1>Hyrum Butler</h1>
         <h2 id="sub-title" class="sub-title">Full-stack software engineer.</h2>
+        <div class="ski-controls" role="group" aria-label="Ski controls" hidden>
+          <p class="ski-status" role="status"></p>
+          <div class="ski-actions">
+            <button class="ski-primary" type="button">Wake cabin</button>
+            <button class="ski-secondary" type="button" hidden>Intermediate trail</button>
+          </div>
+        </div>
       </div>
       <img
         class="scene-layer bottom-cloud"
@@ -147,8 +154,8 @@
           </svg>
         </div>
 
-        <div class="mountain-lift" aria-hidden="true">
-          <svg class="lift-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <div class="mountain-lift">
+          <svg class="lift-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <path class="lift-cable" data-lift-cable-segment d="M 48.5 23 C 53 27, 58 31, 61 27" />
             <path class="lift-cable" data-lift-cable-segment d="M 61 27 C 67 43, 72 56, 78 61" />
           </svg>
@@ -174,11 +181,13 @@
           <button
             class="lift-terminal lift-terminal-top"
             type="button"
+            disabled
             aria-label="Return to route start"
           ></button>
           <button
             class="lift-terminal lift-terminal-bottom"
             type="button"
+            disabled
             aria-label="Ride lift to route start"
           ></button>
 
