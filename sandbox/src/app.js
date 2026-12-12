@@ -1228,7 +1228,11 @@ const renderSkiControls = () => {
 
   const [status, label] = getSkiPrompt();
   const { skierState } = progressionState;
-  if (skiStatus.textContent !== status) skiStatus.textContent = status;
+  if (skiStatus.textContent !== status) {
+    const hint = document.createElement("span");
+    hint.textContent = status;
+    skiStatus.replaceChildren(hint);
+  }
   skiPrimary.textContent = label;
   skiPrimary.setAttribute(
     "aria-disabled",

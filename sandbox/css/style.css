@@ -142,7 +142,8 @@ a:hover {
 }
 
 .ski-controls {
-  --ski-cloud: #eee5e8;
+  --ski-cloud: #d9ccd1;
+  --ski-cloud-rise: clamp(3.1rem, 9vw, 4.25rem);
   --ski-ink: #142f25;
   --ski-action: #24483e;
   --ski-action-ink: #fff9ed;
@@ -156,21 +157,20 @@ a:hover {
     "Segoe UI",
     sans-serif;
   isolation: isolate;
-  margin: 1.25rem auto 0;
+  margin: calc(var(--ski-cloud-rise) + 0.35rem) auto 0;
   overflow-wrap: anywhere;
-  padding: 1.1rem 1.45rem 1.15rem;
+  padding: 0.6rem 1.65rem 0.85rem;
+  pointer-events: none;
   position: relative;
-  width: min(23rem, calc(100% - 2rem));
+  width: min(22rem, calc(100% - 2rem));
 }
 
 .is-sun-night .ski-controls {
-  --ski-cloud: #dce4f2;
   --ski-wisp: #b7cfe4;
 }
 
 .ski-controls::before,
-.ski-controls::after {
-  content: "";
+.ski-cloud-cap {
   pointer-events: none;
   position: absolute;
   z-index: -1;
@@ -178,16 +178,17 @@ a:hover {
 
 .ski-controls::before {
   background: var(--ski-cloud);
-  border-radius: 44% 48% 35% 42% / 58% 55% 39% 34%;
-  box-shadow: 0 0.25rem 0 #2c566227;
-  inset: 0 -0.2rem;
+  border-radius: 0 0 1.8rem 2.1rem / 0 0 0.7rem 0.85rem;
+  content: "";
+  inset: 0;
 }
 
-.ski-controls::after {
-  background:
-    radial-gradient(ellipse 29% 54% at 33% 60%, var(--ski-cloud) 98%, transparent 100%),
-    radial-gradient(ellipse 24% 46% at 67% 70%, var(--ski-cloud) 98%, transparent 100%);
-  inset: -0.95rem 0.35rem 35%;
+.ski-cloud-cap {
+  block-size: var(--ski-cloud-rise);
+  inline-size: 100%;
+  inset-block-end: calc(100% - 1px);
+  inset-inline-start: 0;
+  object-fit: fill;
 }
 
 .ski-wind {
@@ -230,6 +231,27 @@ a:hover {
   .ski-wind::after {
     animation-delay: -0.55s;
   }
+
+  .ski-status span {
+    animation: ski-hint-on-wind 2.15s cubic-bezier(0.22, 0.61, 0.36, 1) both;
+  }
+}
+
+@keyframes ski-hint-on-wind {
+  0% {
+    rotate: -2deg;
+    translate: -1.25rem 0.2rem;
+  }
+
+  55% {
+    rotate: 0.6deg;
+    translate: 0.24rem -0.12rem;
+  }
+
+  100% {
+    rotate: 0deg;
+    translate: 0 0;
+  }
 }
 
 @keyframes ski-wisp-drift {
@@ -254,8 +276,12 @@ a:hover {
   padding: 0;
 }
 
+.ski-status span {
+  display: block;
+}
+
 .ski-actions {
-  display: flex;
+  display: none;
   flex-wrap: wrap;
   gap: 0.5rem;
   justify-content: center;
@@ -271,6 +297,7 @@ a:hover {
   min-height: 44px;
   min-width: 44px;
   padding: 0.4rem 1rem;
+  pointer-events: auto;
 }
 
 .ski-actions button:focus-visible {
@@ -1225,6 +1252,26 @@ a:hover {
   border-radius: 1em;
 }
 
+@media (width > 1000px) {
+  .route-marker {
+    height: 24px;
+    width: 24px;
+  }
+
+  .route-marker-easy {
+    left: calc(44.5% + 13px);
+  }
+
+  .route-marker-intermediate {
+    left: calc(44.5% - 13px);
+  }
+
+  .route-marker-sign,
+  .route-marker-post {
+    translate: 8px;
+  }
+}
+
 /* Disabled until the cabin reaches the activated state. */
 .route-marker:disabled {
   cursor: default;
@@ -1461,6 +1508,10 @@ a:hover {
     --mountain-prop-unit: 0.62px;
     /* Let the foreground overlap the whole stage when the image is shorter than the hero. */
     margin: auto auto 0;
+  }
+
+  .ski-actions {
+    display: flex;
   }
 
   .cabin-character,
