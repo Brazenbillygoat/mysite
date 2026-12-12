@@ -43,10 +43,7 @@ const pathMarkersLayer = document.querySelector(".path-markers");
 const suppliesCabin = document.querySelector(".supplies-cabin");
 const cabinUnlocksLayer = document.querySelector(".cabin-unlocks");
 const routeMarkers = [...document.querySelectorAll(".route-marker")];
-const skiControls = document.querySelector(".ski-controls");
 const skiStatus = document.querySelector(".ski-status");
-const skiPrimary = document.querySelector(".ski-primary");
-const skiSecondary = document.querySelector(".ski-secondary");
 const liftTopTerminal = document.querySelector(".lift-terminal-top");
 const liftCar = document.querySelector(".lift-car");
 const liftCableSegments = [...document.querySelectorAll("[data-lift-cable-segment]")];
@@ -1352,63 +1349,32 @@ const skiReturnIsAvailable = () =>
 
 const getSkiPrompt = () => {
   const { cabinState, skierState } = progressionState;
-  if (skierState === skierStates.ready) {
-    return ["Pick a trail.", "Easy trail"];
-  }
+  if (skierState === skierStates.ready) return "Pick a trail sign.";
   if (skierState === skierStates.running) {
     const trail = skierRun.routeId === "intermediateMountainRoute" ? "intermediate" : "easy";
-    return ["On the " + trail + " trail.", "Skiing…"];
+    return "On the " + trail + " trail.";
   }
   if (skiReturnIsAvailable()) {
     const result = skierState === skierStates.crashed ? "Wipeout!" : "Clean run!";
-    return [result + " The lift will bring you back.", "Return to top"];
+    return result + " The lift will bring you back.";
   }
-  if (skierState === skierStates.complete) {
-    return ["Every cabin upgrade is unlocked.", "Skiing complete"];
-  }
-  if (cabinState === "smoking") {
-    return ["The chimney’s smoking.", "Light cabin"];
-  }
-  if (cabinState === "lit") {
-    return ["The cabin lights are on.", "Get skier ready"];
-  }
-  return ["Wake the cabin to ski.", "Wake cabin"];
+  if (skierState === skierStates.complete) return "Every cabin upgrade is unlocked.";
+  if (cabinState === "smoking") return "The chimney’s smoking. Light the cabin.";
+  if (cabinState === "lit") return "Lights on. Use the cabin to ready the skier.";
+  return "Wake the cabin to ski.";
 };
 
-const renderSkiControls = () => {
+const renderSkiState = () => {
   const canReturn = skiReturnIsAvailable();
   if (liftTopTerminal) liftTopTerminal.disabled = !canReturn;
   if (liftBottomTerminal) liftBottomTerminal.disabled = !canReturn;
-  if (!skiControls) return;
+  if (!skiStatus) return;
 
-  const [status, label] = getSkiPrompt();
-  const { skierState } = progressionState;
+  const status = getSkiPrompt();
   if (skiStatus.textContent !== status) {
     skiStatus.textContent = status;
     skiWind?.setHint(status);
   }
-  skiPrimary.textContent = label;
-  skiPrimary.setAttribute(
-    "aria-disabled",
-    String(skierState === skierStates.running || skierState === skierStates.complete)
-  );
-  if (skierState !== skierStates.ready && document.activeElement === skiSecondary) {
-    skiPrimary.focus({ preventScroll: true });
-  }
-  skiSecondary.hidden = skierState !== skierStates.ready;
-};
-
-const syncSkiSceneTargets = () => {
-  // Narrow scenes have a button row in place of the five-pixel trail signs.
-  for (const control of [cabinCharacter, ...routeMarkers, liftTopTerminal, liftBottomTerminal]) {
-    if (control) control.inert = compactMountainViewport.matches;
-  }
-};
-
-const handleSkiPrimary = () => {
-  if (progressionState.skierState === skierStates.hidden) advanceCabin();
-  else if (progressionState.skierState === skierStates.ready) launchSkierRun();
-  else if (skiReturnIsAvailable()) stageSkierAtRouteStart();
 };
 
 // Keep every route marker tied to the same skier state.
@@ -1440,7 +1406,7 @@ const setSkierState = (nextState) => {
     "aria-hidden",
     nextState === skierStates.hidden || nextState === skierStates.complete ? "true" : "false"
   );
-  renderSkiControls();
+  renderSkiState();
 };
 
 const stageSkierAtRouteStart = () => {
@@ -1577,56 +1543,28 @@ const updateSkierRun = (frameTime = performance.now()) => {
 };
 
 // CABIN INTERACTIONS
-const applyCabinState = () => {
-  if (!cabinCharacter) return;
-
-  // Classes are cumulative: activated cabins keep the smoke and light treatment.
-  const cabinStateIndex = getCabinStateIndex();
-
-  cabinCharacter.classList.toggle("is-smoking", cabinStateIndex >= 1);
-  cabinCharacter.classList.toggle("is-lit", cabinStateIndex >= 2);
-  cabinCharacter.classList.toggle("is-activated", cabinStateIndex >= 3);
-  renderSkiControls();
-};
-
-const disableCabinInteraction = () => {
-  if (!cabinCharacter) return;
-
-  // The cabin only wakes the first skier. After that, lift/route controls own the loop.
-  cabinCharacter.removeEventListener("click", advanceCabin);
-  cabinCharacter.removeEventListener("keydown", handleCabinKeydown);
-  cabinCharacter.removeAttribute("role");
-  cabinCharacter.removeAttribute("tabindex");
-  cabinCharacter.classList.add("is-disabled");
-};
-
 const advanceCabin = () => {
-  const cabinStateIndex = getCabinStateIndex();
+  const next = getCabinStateIndex() + 1;
+  const state = cabinStates[next];
+  if (!state) return;
 
-  if (cabinStateIndex < cabinStates.length - 1) {
-    // First clicks wake the cabin one visual state at a time.
-    progressionState.cabinState = cabinStates[cabinStateIndex + 1];
-    applyCabinState();
+  progressionState.cabinState = state;
+  cabinCharacter.classList.toggle("is-smoking", next >= 1);
+  cabinCharacter.classList.toggle("is-lit", next >= 2);
+  cabinCharacter.classList.toggle("is-activated", next >= 3);
+  cabinCharacter.setAttribute(
+    "aria-label",
+    ["", "Light the cabin", "Ready the skier", "Cabin ready"][next]
+  );
 
-    // Activation unlocks the route marker; the player chooses when to launch the skier.
-    if (progressionState.cabinState === "activated") {
-      setRouteMarkersEnabled(true);
-      stageSkierAtRouteStart();
-      disableCabinInteraction();
-    }
-
-    return;
+  if (state === "activated") {
+    const transferFocus = document.activeElement === cabinCharacter;
+    cabinCharacter.disabled = true;
+    stageSkierAtRouteStart();
+    if (transferFocus) routeMarkers[0]?.focus({ preventScroll: true });
+  } else {
+    renderSkiState();
   }
-
-  // After activation, cabin clicks no longer launch runs; route markers own that interaction.
-  setRouteMarkersEnabled(true);
-};
-
-const handleCabinKeydown = (event) => {
-  if (event.key !== "Enter" && event.key !== " ") return;
-
-  event.preventDefault();
-  if (!event.repeat) advanceCabin();
 };
 
 const handleRouteClick = (event) => {
@@ -1637,8 +1575,11 @@ const handleRouteClick = (event) => {
   launchSkierRun(routeMarker.dataset.routeId);
 };
 
-const handleLiftTerminalClick = () => {
-  if (skiReturnIsAvailable()) stageSkierAtRouteStart();
+const handleLiftTerminalClick = (event) => {
+  if (!skiReturnIsAvailable()) return;
+  const transferFocus = document.activeElement === event.currentTarget;
+  stageSkierAtRouteStart();
+  if (transferFocus) routeMarkers[0]?.focus({ preventScroll: true });
 };
 
 // FOREST GENERATION
@@ -1786,16 +1727,18 @@ const updateParallaxLayers = () => {
     layer.style.transform = `translate3d(${xOffset}px, ${yOffset}px, 0) scale(${scale})`;
   });
 
+  // Leave the cabin, trail signs and lower lift clear of the forest on compact screens.
+  const forestProgress = compactMountainViewport.matches ? progress * 0.22 : progress;
   if (forestBack) {
-    forestBack.style.transform = `translateY(${-progress * 12}px) scaleX(${1 + progress * 0.4}) scaleY(${1 + progress * 1.8})`;
+    forestBack.style.transform = `translateY(${-forestProgress * 12}px) scaleX(${1 + forestProgress * 0.4}) scaleY(${1 + forestProgress * 1.8})`;
   }
 
   if (forestMid) {
-    forestMid.style.transform = `translateY(${-progress * 22}px) scaleX(${1 + progress * 0.6}) scaleY(${1 + progress * 2})`;
+    forestMid.style.transform = `translateY(${-forestProgress * 22}px) scaleX(${1 + forestProgress * 0.6}) scaleY(${1 + forestProgress * 2})`;
   }
 
   if (forestFront) {
-    forestFront.style.transform = `translateY(${-progress * 36}px) scaleX(${1 + progress * 0.8}) scaleY(${1 + progress * 2.8})`;
+    forestFront.style.transform = `translateY(${-forestProgress * 36}px) scaleX(${1 + forestProgress * 0.8}) scaleY(${1 + forestProgress * 2.8})`;
   }
 
   if (forestMist) {
@@ -1824,22 +1767,14 @@ if (parallaxScene && parallaxLayers.length) {
   updateParallaxLayers();
   renderPathMarkers();
   renderCabinUnlocks();
-  syncSkiSceneTargets();
-  compactMountainViewport.addEventListener("change", syncSkiSceneTargets);
 
-  if (skiControls && skier && cabinCharacter) {
+  if (skiStatus && skier && cabinCharacter) {
     skiWind = createSkiWind();
-    renderSkiControls();
-    skiControls.hidden = false;
-    skiPrimary.addEventListener("click", handleSkiPrimary);
-    skiSecondary.addEventListener("click", () => launchSkierRun("intermediateMountainRoute"));
+    renderSkiState();
+    skiStatus.hidden = false;
   }
 
-  if (cabinCharacter) {
-    // Cabin clicks progress the wake-up sequence; route markers launch skier runs after activation.
-    cabinCharacter.addEventListener("click", advanceCabin);
-    cabinCharacter.addEventListener("keydown", handleCabinKeydown);
-  }
+  if (cabinCharacter) cabinCharacter.addEventListener("click", advanceCabin);
 
   routeMarkers.forEach((routeMarker) => {
     routeMarker.addEventListener("click", handleRouteClick);

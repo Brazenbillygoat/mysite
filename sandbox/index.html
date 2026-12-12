@@ -121,14 +121,7 @@
       <div class="text-layer">
         <h1>Hyrum Butler</h1>
         <h2 id="sub-title" class="sub-title">Full-stack software engineer.</h2>
-        <div class="ski-controls" role="group" aria-label="Ski controls" hidden>
-          <img class="ski-cloud-cap" src="./images/cloud.png" alt="" />
-          <p class="ski-status" role="status"></p>
-          <div class="ski-actions">
-            <button class="ski-primary" type="button">Wake cabin</button>
-            <button class="ski-secondary" type="button" hidden>Intermediate trail</button>
-          </div>
-        </div>
+        <p class="ski-status" role="status" hidden></p>
       </div>
       <img
         class="scene-layer bottom-cloud"
@@ -142,7 +135,7 @@
         data-scale-end="4"
       />
       <div class="mountain-stage">
-        <div class="cabin-character" aria-label="Wake the cabin" role="button" tabindex="0">
+        <button class="cabin-character" type="button" aria-label="Wake the cabin">
           <svg class="cabin-svg" viewBox="0 0 120 90" aria-hidden="true">
             <path class="cabin-chimney" d="M82 20 H94 V40 H82 Z" />
             <path class="cabin-roof" d="M12 44 L60 10 L108 44 Z" />
@@ -155,7 +148,7 @@
               d="M86 20c-5-2-7-7-5-11-7 1-13-2-15-8-8 2-16-1-19-8-8 0-14-4-14-9 0-6 7-9 15-8 7 1 11 4 13 7 8-2 16 2 19 7 8-1 14 3 15 9 6 2 9 7 7 12-2 5-8 8-16 9Z"
             />
           </svg>
-        </div>
+        </button>
 
         <div class="mountain-lift">
           <svg class="lift-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -192,7 +185,9 @@
             type="button"
             disabled
             aria-label="Ride lift to route start"
-          ></button>
+          >
+            <span class="lift-return-label" aria-hidden="true">Lift</span>
+          </button>
 
           <span class="lift-car" aria-hidden="true">
             <span class="lift-car-wheel"></span>
@@ -226,6 +221,7 @@
           <span class="route-marker-post" aria-hidden="true"></span>
           <span class="route-marker-sign" aria-hidden="true">
             <span class="route-marker-symbol"></span>
+            <span class="route-marker-label">Easy</span>
           </span>
         </button>
 
@@ -234,11 +230,12 @@
           type="button"
           disabled
           data-route-id="intermediateMountainRoute"
-          aria-label="Launch intermediate ski route"
+          aria-label="Blue trail (intermediate)"
         >
           <span class="route-marker-post" aria-hidden="true"></span>
           <span class="route-marker-sign" aria-hidden="true">
             <span class="route-marker-symbol"></span>
+            <span class="route-marker-label">Blue</span>
           </span>
         </button>
 

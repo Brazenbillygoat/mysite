@@ -141,51 +141,6 @@ a:hover {
   transition: opacity 2s;
 }
 
-.ski-controls {
-  --ski-cloud: #d9ccd1;
-  --ski-cloud-rise: clamp(3.1rem, 9vw, 4.25rem);
-  --ski-ink: #142f25;
-  --ski-action: #24483e;
-  --ski-action-ink: #fff9ed;
-  --ski-disabled: #cbd4d1;
-
-  box-sizing: border-box;
-  color: var(--ski-ink);
-  font:
-    600 1.0625rem / 1.4 system-ui,
-    "Segoe UI",
-    sans-serif;
-  isolation: isolate;
-  margin: calc(var(--ski-cloud-rise) + 0.35rem) auto 0;
-  overflow-wrap: anywhere;
-  padding: 0.6rem 1.65rem 0.85rem;
-  pointer-events: none;
-  position: relative;
-  width: min(22rem, calc(100% - 2rem));
-}
-
-.ski-controls::before,
-.ski-cloud-cap {
-  pointer-events: none;
-  position: absolute;
-  z-index: -1;
-}
-
-.ski-controls::before {
-  background: var(--ski-cloud);
-  border-radius: 0 0 1.8rem 2.1rem / 0 0 0.7rem 0.85rem;
-  content: "";
-  inset: 0;
-}
-
-.ski-cloud-cap {
-  block-size: var(--ski-cloud-rise);
-  inline-size: 100%;
-  inset-block-end: calc(100% - 1px);
-  inset-inline-start: 0;
-  object-fit: fill;
-}
-
 .ski-wind-flight {
   color: #19362f;
   font:
@@ -231,9 +186,17 @@ a:hover {
 }
 
 .ski-status {
-  font: inherit;
-  margin: 0;
-  padding: 0;
+  background: #f5e8cd;
+  border-radius: 0.2rem;
+  color: #352519;
+  font:
+    600 1rem / 1.4 system-ui,
+    sans-serif;
+  margin: 0.6rem auto 0;
+  max-width: calc(100% - 2rem);
+  overflow-wrap: anywhere;
+  padding: 0.22rem 0.55rem;
+  width: fit-content;
 }
 
 .has-ski-wind .ski-status {
@@ -241,41 +204,10 @@ a:hover {
   height: 1px;
   margin: -1px;
   overflow: hidden;
+  padding: 0;
   position: absolute;
   white-space: nowrap;
   width: 1px;
-}
-
-.ski-actions {
-  display: none;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  justify-content: center;
-  margin-top: 0.55rem;
-}
-
-.ski-actions button {
-  background: var(--ski-action);
-  border: 1px solid transparent;
-  border-radius: 999px;
-  color: var(--ski-action-ink);
-  font: inherit;
-  min-height: 44px;
-  min-width: 44px;
-  padding: 0.4rem 1rem;
-  pointer-events: auto;
-}
-
-.ski-actions button:focus-visible {
-  box-shadow: 0 0 0 2px var(--ski-cloud);
-  outline: 3px solid var(--ski-ink);
-  outline-offset: 2px;
-}
-
-.ski-actions button[aria-disabled="true"] {
-  background: var(--ski-disabled);
-  color: var(--ski-ink);
-  cursor: default;
 }
 
 .cabin-character:focus-visible,
@@ -672,9 +604,13 @@ a:hover {
 }
 
 .cabin-character {
+  background: transparent;
+  border: 0;
   cursor: pointer;
+  font-size: inherit;
   height: 52em;
   left: 44%;
+  padding: 0;
   pointer-events: auto;
   position: absolute;
   top: 20%;
@@ -682,7 +618,7 @@ a:hover {
   z-index: 6;
 }
 
-.cabin-character.is-disabled {
+.cabin-character:disabled {
   cursor: default;
   pointer-events: none;
 }
@@ -1218,20 +1154,12 @@ a:hover {
   border-radius: 1em;
 }
 
+.route-marker-label,
+.lift-return-label {
+  display: none;
+}
+
 @media (width > 1000px) {
-  .has-ski-wind .ski-controls {
-    height: 1px;
-    margin: 0;
-    padding: 0;
-    position: absolute;
-    width: 1px;
-  }
-
-  .has-ski-wind .ski-controls::before,
-  .has-ski-wind .ski-cloud-cap {
-    display: none;
-  }
-
   .route-marker {
     height: 24px;
     width: 24px;
@@ -1489,26 +1417,84 @@ a:hover {
     margin: auto auto 0;
   }
 
-  .ski-actions {
-    display: flex;
-  }
-
-  .has-ski-wind .ski-controls {
-    --ski-cloud-rise: 2.35rem;
-    max-width: calc(100% - 2rem);
-    width: fit-content;
-  }
-
-  .has-ski-wind .ski-actions {
-    margin-top: 0;
+  .forest-line {
+    height: clamp(27px, 12vw, 110px);
   }
 
   .cabin-character,
-  .route-marker,
-  .lift-terminal,
-  .mountain-skier {
-    cursor: default;
-    pointer-events: none;
+  .lift-terminal {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .cabin-svg {
+    height: 52em;
+    inset: 0 auto auto 0;
+    position: absolute;
+    width: 70em;
+  }
+
+  .route-marker {
+    height: 44px;
+    top: 48%;
+    width: 52px;
+  }
+
+  .route-marker-easy {
+    left: calc(50% - 29px);
+  }
+
+  .route-marker-intermediate {
+    left: calc(50% + 29px);
+  }
+
+  .route-marker:disabled,
+  .lift-terminal-top,
+  .lift-terminal-bottom:disabled {
+    display: none;
+  }
+
+  .route-marker-post {
+    height: 27px;
+    left: calc(50% - 2px);
+    width: 4px;
+  }
+
+  .route-marker:not(:disabled) .route-marker-sign,
+  .lift-return-label {
+    align-items: center;
+    background: #f2d39a;
+    border: 2px solid #4b2c16;
+    border-radius: 3px 2px 3px 2px;
+    box-shadow: 0 2px 0 #4b2c1650;
+    color: #352519;
+    display: flex;
+    font:
+      700 0.75rem / 1 system-ui,
+      sans-serif;
+    gap: 0.2rem;
+    height: 25px;
+    inset: 4px 0 auto;
+    justify-content: center;
+    position: absolute;
+    width: auto;
+  }
+
+  .route-marker-label {
+    display: inline;
+  }
+
+  .route-marker-symbol {
+    flex: 0 0 6px;
+    height: 6px;
+    width: 6px;
+  }
+
+  .lift-terminal-bottom {
+    left: 78%;
+    top: 64%;
+    transform: translate(-50%, -100%);
+    width: 50px;
   }
 }
 
