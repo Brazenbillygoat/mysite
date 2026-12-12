@@ -669,7 +669,7 @@ const clearSunVolley = () => {
   sunVolley.shots.forEach(({ element }) => element.remove());
   sunVolley = null;
   sunAimMarker.hidden = true;
-  sunCharacter.classList.remove("is-firing");
+  sunCharacter.classList.remove("is-angry", "is-firing");
   sunCharacter.removeAttribute("data-pokes");
   sunPokes = 0;
 };
@@ -825,6 +825,7 @@ const pokeSun = (pointer) => {
   }
 
   sunVolley = { pointer, shots: [], fired: 0, nextShot: 0, aim: null };
+  sunCharacter.classList.add("is-angry");
   sunVolley.frame = window.requestAnimationFrame(tickSunVolley);
 };
 
