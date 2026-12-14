@@ -186,28 +186,19 @@ a:hover {
 }
 
 .ski-status {
-  background: #f5e8cd;
-  border-radius: 0.2rem;
-  color: #352519;
+  color: #0b1114;
   font:
-    600 1rem / 1.4 system-ui,
+    500 0.9rem / 1.4 system-ui,
     sans-serif;
   margin: 0.6rem auto 0;
   max-width: calc(100% - 2rem);
   overflow-wrap: anywhere;
-  padding: 0.22rem 0.55rem;
+  padding: 0;
   width: fit-content;
 }
 
-.has-ski-wind .ski-status {
-  clip-path: inset(50%);
-  height: 1px;
-  margin: -1px;
-  overflow: hidden;
-  padding: 0;
-  position: absolute;
-  white-space: nowrap;
-  width: 1px;
+.is-sun-night .ski-status {
+  color: #fff2d5;
 }
 
 .cabin-character:focus-visible,
@@ -780,6 +771,7 @@ a:hover {
   width: 32em;
 }
 
+.cabin-character:focus:not(:focus-visible),
 .lift-terminal:focus:not(:focus-visible) {
   outline: none;
 }
