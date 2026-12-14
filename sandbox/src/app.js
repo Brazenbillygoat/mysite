@@ -32,6 +32,10 @@ const parallaxScene = document.querySelector(".top-container");
 const parallaxLayers = document.querySelectorAll(".scene-layer[data-x-start]");
 const sunCharacter = document.querySelector(".sun-character");
 const sunPupils = document.querySelectorAll(".sun-pupil");
+const sunEffects = document.querySelector(".sun-effects");
+const sunAimMarker = document.querySelector(".sun-aim");
+const sunToast = document.querySelector(".sun-toast");
+const sunStatus = document.querySelector(".sun-status");
 const finalSkierRest = document.querySelector(".final-skier-rest");
 const cabinCharacter = document.querySelector(".cabin-character");
 const skier = document.querySelector(".mountain-skier");
@@ -39,6 +43,7 @@ const pathMarkersLayer = document.querySelector(".path-markers");
 const suppliesCabin = document.querySelector(".supplies-cabin");
 const cabinUnlocksLayer = document.querySelector(".cabin-unlocks");
 const routeMarkers = [...document.querySelectorAll(".route-marker")];
+const skiStatus = document.querySelector(".ski-status");
 const liftTopTerminal = document.querySelector(".lift-terminal-top");
 const liftCar = document.querySelector(".lift-car");
 const liftCableSegments = [...document.querySelectorAll("[data-lift-cable-segment]")];
@@ -86,7 +91,7 @@ let skierRun = {
   routeId: "easyMountainRoute",
 };
 
-const liftReturnDelay = 4000;
+const liftReturnDelay = 2200;
 const liftReturnDuration = 4000;
 
 let liftReturn = {
@@ -95,7 +100,17 @@ let liftReturn = {
   startedAt: 0,
 };
 
+const sunPokesToFire = 5;
+const sunShotCount = 15;
+const sunShotIntervalMs = 1000 / 1.5;
+const sunWindupMs = 360;
+const sunHitRadius = 12;
+
+let skiWind = null;
 let sunAwakened = false;
+let sunPokes = 0;
+let sunVolley = null;
+let sunToastTimer = null;
 let latestMousePosition = null;
 
 let forestBack = null;
@@ -486,8 +501,6 @@ const updateLiftCarPosition = (progress) => {
 
 const getCabinStateIndex = () => cabinStates.indexOf(progressionState.cabinState);
 
-const isCompactMountainViewport = () => compactMountainViewport.matches;
-
 // SUN / SKY
 
 const getSkyColors = (progress) => {
@@ -633,52 +646,219 @@ const scheduleSunBlink = () => {
   }, blinkDelay);
 };
 
-const clickIsInsideSun = (event) => {
-  if (!sunCharacter) return false;
+const pointInBounds = (point, bounds, margin = 0) =>
+  point.x >= bounds.left - margin &&
+  point.x <= bounds.right + margin &&
+  point.y >= bounds.top - margin &&
+  point.y <= bounds.bottom + margin;
 
-  const sunBounds = sunCharacter.getBoundingClientRect();
+const pointerPosition = (event) => ({ x: event.clientX, y: event.clientY });
 
+const placeSunEffect = (element, point, scene) => {
+  element.style.transform =
+    "translate(" + (point.x - scene.left) + "px, " + (point.y - scene.top) + "px)";
+};
+
+const announceSun = (message) => {
+  sunStatus.textContent = message;
+};
+
+const clearSunVolley = () => {
+  if (!sunVolley) return;
+  window.cancelAnimationFrame(sunVolley.frame);
+  sunVolley.shots.forEach(({ element }) => element.remove());
+  sunVolley = null;
+  sunAimMarker.hidden = true;
+  sunCharacter.classList.remove("is-angry", "is-firing");
+  sunCharacter.removeAttribute("data-pokes");
+  sunPokes = 0;
+};
+
+const clearSunToast = () => {
+  if (sunToastTimer === null) return;
+  window.clearTimeout(sunToastTimer);
+  sunToastTimer = null;
+  sunToast.hidden = true;
+  parallaxScene.classList.remove("is-sun-toasted");
+};
+
+const showSunToast = (point, scene, followCursor) => {
+  placeSunEffect(sunToast, point, scene);
+  sunToast.hidden = false;
+  parallaxScene.classList.toggle("is-sun-toasted", followCursor);
+  announceSun(followCursor ? "You got toasted!" : "The sun made toast!");
+  sunToastTimer = window.setTimeout(clearSunToast, followCursor ? 10000 : 2500);
+};
+
+const sunCenter = () => {
+  const sun = sunCharacter.getBoundingClientRect();
+  return { x: sun.left + sun.width / 2, y: sun.top + sun.height / 2 };
+};
+
+const fireSunShot = (volley, now, view) => {
+  const center = sunCenter();
+  const origin = {
+    x: Math.min(view.right, Math.max(view.left, center.x)),
+    y: Math.min(view.bottom, Math.max(view.top, center.y)),
+  };
+  const angle = Math.atan2(volley.aim.y - origin.y, volley.aim.x - origin.x);
+  const speed = Math.min(
+    650,
+    Math.max(390, 0.72 * Math.min(window.innerWidth, window.innerHeight))
+  );
+  const element = document.createElement("span");
+  element.className = "sun-fireball";
+  sunEffects.append(element);
+  volley.shots.push({
+    element,
+    origin,
+    previous: origin,
+    vx: Math.cos(angle) * speed,
+    vy: Math.sin(angle) * speed,
+    firedAt: now,
+  });
+  volley.fired += 1;
+  volley.nextShot = now + sunShotIntervalMs;
+  volley.aim = null;
+  sunAimMarker.hidden = true;
+  sunCharacter.classList.remove("is-firing");
+};
+
+const sunShotHitsPointer = (from, to, pointer) => {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  const lengthSquared = dx * dx + dy * dy;
+  const fraction = lengthSquared
+    ? Math.min(
+        1,
+        Math.max(0, ((pointer.x - from.x) * dx + (pointer.y - from.y) * dy) / lengthSquared)
+      )
+    : 0;
   return (
-    event.clientX >= sunBounds.left &&
-    event.clientX <= sunBounds.right &&
-    event.clientY >= sunBounds.top &&
-    event.clientY <= sunBounds.bottom
+    Math.hypot(pointer.x - (from.x + dx * fraction), pointer.y - (from.y + dy * fraction)) <=
+    sunHitRadius
   );
 };
 
+const tickSunVolley = (now) => {
+  const volley = sunVolley;
+  const scene = parallaxScene.getBoundingClientRect();
+  const view = {
+    left: Math.max(0, scene.left),
+    right: Math.min(window.innerWidth, scene.right),
+    top: Math.max(0, scene.top),
+    bottom: Math.min(window.innerHeight, scene.bottom),
+  };
+  if (!pointInBounds(volley.pointer, view)) {
+    clearSunVolley();
+    return;
+  }
+
+  if (volley.aim && now >= volley.nextShot) {
+    fireSunShot(volley, now, view);
+  } else if (!volley.aim && volley.fired < sunShotCount && now >= volley.nextShot - sunWindupMs) {
+    volley.aim = volley.pointer;
+    volley.nextShot = now + sunWindupMs;
+    sunAimMarker.hidden = false;
+    sunCharacter.classList.add("is-firing");
+  }
+
+  if (volley.aim) placeSunEffect(sunAimMarker, volley.aim, scene);
+
+  for (const shot of volley.shots) {
+    const age = (now - shot.firedAt) / 1000;
+    const point = { x: shot.origin.x + shot.vx * age, y: shot.origin.y + shot.vy * age };
+    if (sunShotHitsPointer(shot.previous, point, volley.pointer)) {
+      clearSunVolley();
+      showSunToast(volley.pointer, scene, true);
+      return;
+    }
+    shot.previous = point;
+    placeSunEffect(shot.element, point, scene);
+  }
+
+  volley.shots = volley.shots.filter((shot) => {
+    if (pointInBounds(shot.previous, view, sunHitRadius)) return true;
+    shot.element.remove();
+    return false;
+  });
+
+  if (volley.fired === sunShotCount && !volley.shots.length) {
+    clearSunVolley();
+    parallaxScene.classList.add("is-sun-night");
+    sunCharacter.setAttribute("aria-label", "Moon");
+    sunCharacter.setAttribute("aria-disabled", "true");
+    announceSun("You dodged them all. Night has fallen.");
+    return;
+  }
+
+  volley.frame = window.requestAnimationFrame(tickSunVolley);
+};
+
+const pokeSun = (pointer) => {
+  if (
+    sunVolley ||
+    sunToastTimer !== null ||
+    parallaxScene.classList.contains("is-sun-night") ||
+    progressionState.skierState === skierStates.running
+  )
+    return;
+
+  sunPokes += 1;
+  sunCharacter.dataset.pokes = sunPokes;
+  if (!sunAwakened) {
+    sunAwakened = true;
+    sunCharacter.classList.add("is-awakened");
+    sunCharacter.setAttribute("aria-label", "Poke the sun");
+    updateSunPupils();
+    scheduleSunBlink();
+  }
+
+  if (sunPokes < sunPokesToFire) return;
+  if (!pointer || reduceMotion.matches) {
+    const center = sunCenter();
+    const scene = parallaxScene.getBoundingClientRect();
+    showSunToast({ x: center.x, y: center.y + 32 }, scene, false);
+    sunCharacter.removeAttribute("data-pokes");
+    sunPokes = 0;
+    return;
+  }
+
+  sunVolley = { pointer, shots: [], fired: 0, nextShot: 0, aim: null };
+  sunCharacter.classList.add("is-angry");
+  sunVolley.frame = window.requestAnimationFrame(tickSunVolley);
+};
+
 const handleSunSceneClick = (event) => {
-  if (sunAwakened || !clickIsInsideSun(event)) return;
+  const pointer = pointerPosition(event);
+  if (!pointInBounds(pointer, sunCharacter.getBoundingClientRect())) return;
+  if (
+    !sunCharacter.contains(event.target) &&
+    event.target.closest("a, button, input, [role='button']")
+  ) {
+    return;
+  }
 
-  awakenSun();
-};
-
-const updateSunCursor = (event) => {
-  if (sunAwakened || !parallaxScene) return;
-
-  parallaxScene.style.cursor = clickIsInsideSun(event) ? "pointer" : "";
-};
-
-const awakenSun = () => {
-  if (sunAwakened || !sunCharacter) return;
-
-  sunAwakened = true;
-  sunCharacter.classList.add("is-awakened");
-
-  // Once awake, the sun is decorative again instead of an actionable button.
-  sunCharacter.setAttribute("aria-label", "Awakened sun");
-  sunCharacter.removeAttribute("role");
-  sunCharacter.removeAttribute("tabindex");
-
-  updateSunPupils();
-  scheduleSunBlink();
-  if (parallaxScene) parallaxScene.style.cursor = "";
+  const isMouse =
+    event.pointerType === "mouse" ||
+    (!event.pointerType && event.detail > 0 && window.matchMedia("(any-hover: hover)").matches);
+  pokeSun(isMouse ? pointer : null);
 };
 
 const handleSunKeydown = (event) => {
   if (event.key !== "Enter" && event.key !== " ") return;
-
   event.preventDefault();
-  awakenSun();
+  if (!event.repeat) pokeSun(null);
+};
+
+const trackSunPointer = (event) => {
+  if (event.pointerType !== "mouse") return;
+  const pointer = pointerPosition(event);
+  if (sunVolley) sunVolley.pointer = pointer;
+  if (parallaxScene.classList.contains("is-sun-toasted")) {
+    placeSunEffect(sunToast, pointer, parallaxScene.getBoundingClientRect());
+    sunToast.hidden = false;
+  }
 };
 
 const updateMousePosition = (event) => {
@@ -934,6 +1114,160 @@ const completeCabinProgression = () => {
   }
 };
 
+// SKI WIND
+
+const buildSkiWindTrack = (width, height) => {
+  const base = height * 0.55;
+  const radius = Math.min(76, width * 0.11, height * 0.12);
+  const track = [{ x: -50, y: base, distance: 0 }];
+
+  const add = (x, y) => {
+    const last = track[track.length - 1];
+    track.push({ x, y, distance: last.distance + Math.hypot(x - last.x, y - last.y) });
+  };
+
+  const coastTo = (x, lift) => {
+    const start = track[track.length - 1].x;
+    for (let i = 1; i <= 22; i++) {
+      const t = i / 22;
+      add(start + (x - start) * t, base - lift * Math.sin(Math.PI * t) ** 2);
+    }
+  };
+
+  const loopAt = (x, size) => {
+    for (let i = 1; i <= 48; i++) {
+      const angle = (2 * Math.PI * i) / 48;
+      add(x + size * Math.sin(angle), base - size * (1 - Math.cos(angle)));
+    }
+  };
+
+  coastTo(width * 0.32, radius * 0.55);
+  loopAt(width * 0.32, radius);
+  coastTo(width * 0.68, radius * 0.75);
+  loopAt(width * 0.68, radius * 0.78);
+  coastTo(width + 50, radius * 0.45);
+  return track;
+};
+
+const skiWindPoint = (track, distance) => {
+  let first = 1;
+  let last = track.length - 1;
+  distance = Math.max(0, Math.min(distance, track[last].distance));
+
+  while (first < last) {
+    const middle = Math.floor((first + last) / 2);
+    if (track[middle].distance < distance) first = middle + 1;
+    else last = middle;
+  }
+
+  const start = track[first - 1];
+  const end = track[first];
+  const ratio = (distance - start.distance) / (end.distance - start.distance);
+  return {
+    x: start.x + (end.x - start.x) * ratio,
+    y: start.y + (end.y - start.y) * ratio,
+    angle: Math.atan2(end.y - start.y, end.x - start.x),
+  };
+};
+
+const createSkiWind = () => {
+  const layer = document.querySelector(".ski-wind-flight");
+  const toggle = document.querySelector(".ski-wind-toggle");
+  if (!layer || !toggle) return null;
+
+  let hint = "";
+  let paused = false;
+  let frame = null;
+  let lastTime = null;
+  let rippleTime = 0;
+  let lead = 0;
+  let end = 0;
+  let speed = 0;
+  let track = [];
+  let glyphs = [];
+
+  const draw = () => {
+    glyphs.forEach(({ element, offset, width }) => {
+      const { x, y, angle } = skiWindPoint(track, lead - offset);
+      // Phase shifts along the phrase so the ripple travels through the letters.
+      const ripple = 5.5 * Math.sin(rippleTime / 510 + offset / 24);
+      const left = x - width / 2 - Math.sin(angle) * ripple;
+      const top = y + Math.cos(angle) * ripple;
+      element.style.transform = `translate3d(${left}px, ${top}px, 0) rotate(${angle}rad)`;
+    });
+  };
+
+  const advance = (now) => {
+    if (lastTime !== null) {
+      const elapsed = Math.min(now - lastTime, 50);
+      lead = (lead + (elapsed * speed) / 1000) % end;
+      rippleTime += elapsed;
+    }
+    lastTime = now;
+    draw();
+    frame = window.requestAnimationFrame(advance);
+  };
+
+  const stop = () => {
+    if (frame !== null) window.cancelAnimationFrame(frame);
+    frame = null;
+  };
+
+  const restart = () => {
+    if (layer.hidden || !hint) return;
+    stop();
+
+    const { clientWidth, clientHeight } = document.documentElement;
+    track = buildSkiWindTrack(clientWidth, clientHeight);
+    speed = Math.min(225, Math.max(115, clientWidth * 0.16));
+    const letters = Array.from(hint, (letter) => {
+      const element = document.createElement("span");
+      element.textContent = letter;
+      return element;
+    });
+    layer.replaceChildren(...letters);
+
+    let offset = 0;
+    // The last glyph leads so the phrase reads left to right on a straight stretch.
+    glyphs = letters.reverse().map((element) => {
+      const width = element.getBoundingClientRect().width;
+      const glyph = { element, width, offset: offset + width / 2 };
+      offset += width + 0.8;
+      return glyph;
+    });
+    lead = 0;
+    end = track[track.length - 1].distance + offset;
+    lastTime = null;
+    draw();
+    frame = window.requestAnimationFrame(advance);
+  };
+
+  const sync = () => {
+    const moving = !paused && !reduceMotion.matches;
+    layer.hidden = !moving;
+    document.body.classList.toggle("has-ski-wind", moving);
+    toggle.hidden = reduceMotion.matches;
+    toggle.textContent = moving ? "Pause wind" : "Resume wind";
+    if (moving) restart();
+    else stop();
+  };
+
+  toggle.addEventListener("click", () => {
+    paused = !paused;
+    sync();
+  });
+  reduceMotion.addEventListener("change", sync);
+  window.addEventListener("resize", restart);
+  sync();
+
+  return {
+    setHint(nextHint) {
+      hint = nextHint;
+      restart();
+    },
+  };
+};
+
 // SKIER RUN STATE
 
 // Stop any in-progress skier animation before starting, resetting, crashing, or finishing a run.
@@ -1009,6 +1343,40 @@ const scheduleLiftReturn = () => {
   }, liftReturnDelay);
 };
 
+const skiReturnIsAvailable = () =>
+  progressionState.skierState === skierStates.finished ||
+  progressionState.skierState === skierStates.crashed;
+
+const getSkiPrompt = () => {
+  const { cabinState, skierState } = progressionState;
+  if (skierState === skierStates.ready) return "Pick a trail sign.";
+  if (skierState === skierStates.running) {
+    const trail = skierRun.routeId === "intermediateMountainRoute" ? "intermediate" : "easy";
+    return "On the " + trail + " trail.";
+  }
+  if (skiReturnIsAvailable()) {
+    const result = skierState === skierStates.crashed ? "Wipeout!" : "Clean run!";
+    return result + " The lift will bring you back.";
+  }
+  if (skierState === skierStates.complete) return "Every cabin upgrade is unlocked.";
+  if (cabinState === "smoking") return "The chimney’s smoking. Light the cabin.";
+  if (cabinState === "lit") return "Lights on. Use the cabin to ready the skier.";
+  return "Wake the cabin to ski.";
+};
+
+const renderSkiState = () => {
+  const canReturn = skiReturnIsAvailable();
+  if (liftTopTerminal) liftTopTerminal.disabled = !canReturn;
+  if (liftBottomTerminal) liftBottomTerminal.disabled = !canReturn;
+  if (!skiStatus) return;
+
+  const status = getSkiPrompt();
+  if (skiStatus.textContent !== status) {
+    skiStatus.textContent = status;
+    skiWind?.setHint(status);
+  }
+};
+
 // Keep every route marker tied to the same skier state.
 const setRouteMarkersEnabled = (isEnabled) => {
   routeMarkers.forEach((routeMarker) => {
@@ -1038,6 +1406,7 @@ const setSkierState = (nextState) => {
     "aria-hidden",
     nextState === skierStates.hidden || nextState === skierStates.complete ? "true" : "false"
   );
+  renderSkiState();
 };
 
 const stageSkierAtRouteStart = () => {
@@ -1072,10 +1441,10 @@ const launchSkierRun = (routeId = "easyMountainRoute") => {
 
   const route = skierRoutes[routeId] || skierRoutes.easyMountainRoute;
 
-  // New run clears the sun's crash reaction because the skier is back on course.
-  if (sunCharacter) {
-    sunCharacter.classList.remove("is-oof");
-  }
+  // The skier takes priority over the toy and the previous crash reaction.
+  clearSunVolley();
+  clearSunToast();
+  if (sunCharacter) sunCharacter.classList.remove("is-oof");
 
   // Light up the active path
   setActivePathMarkers(routeId);
@@ -1174,62 +1543,31 @@ const updateSkierRun = (frameTime = performance.now()) => {
 };
 
 // CABIN INTERACTIONS
-const applyCabinState = () => {
-  if (!cabinCharacter) return;
-
-  // Classes are cumulative: activated cabins keep the smoke and light treatment.
-  const cabinStateIndex = getCabinStateIndex();
-
-  cabinCharacter.classList.toggle("is-smoking", cabinStateIndex >= 1);
-  cabinCharacter.classList.toggle("is-lit", cabinStateIndex >= 2);
-  cabinCharacter.classList.toggle("is-activated", cabinStateIndex >= 3);
-};
-
-const disableCabinInteraction = () => {
-  if (!cabinCharacter) return;
-
-  // The cabin only wakes the first skier. After that, lift/route controls own the loop.
-  cabinCharacter.removeEventListener("click", advanceCabin);
-  cabinCharacter.removeEventListener("keydown", handleCabinKeydown);
-  cabinCharacter.removeAttribute("role");
-  cabinCharacter.removeAttribute("tabindex");
-  cabinCharacter.classList.add("is-disabled");
-};
-
 const advanceCabin = () => {
-  if (isCompactMountainViewport()) return;
+  const next = getCabinStateIndex() + 1;
+  const state = cabinStates[next];
+  if (!state) return;
 
-  const cabinStateIndex = getCabinStateIndex();
+  progressionState.cabinState = state;
+  cabinCharacter.classList.toggle("is-smoking", next >= 1);
+  cabinCharacter.classList.toggle("is-lit", next >= 2);
+  cabinCharacter.classList.toggle("is-activated", next >= 3);
+  cabinCharacter.setAttribute(
+    "aria-label",
+    ["", "Light the cabin", "Ready the skier", "Cabin ready"][next]
+  );
 
-  if (cabinStateIndex < cabinStates.length - 1) {
-    // First clicks wake the cabin one visual state at a time.
-    progressionState.cabinState = cabinStates[cabinStateIndex + 1];
-    applyCabinState();
-
-    // Activation unlocks the route marker; the player chooses when to launch the skier.
-    if (progressionState.cabinState === "activated") {
-      setRouteMarkersEnabled(true);
-      stageSkierAtRouteStart();
-      disableCabinInteraction();
-    }
-
-    return;
+  if (state === "activated") {
+    const transferFocus = document.activeElement === cabinCharacter;
+    cabinCharacter.disabled = true;
+    stageSkierAtRouteStart();
+    if (transferFocus) routeMarkers[0]?.focus({ preventScroll: true });
+  } else {
+    renderSkiState();
   }
-
-  // After activation, cabin clicks no longer launch runs; route markers own that interaction.
-  setRouteMarkersEnabled(true);
-};
-
-const handleCabinKeydown = (event) => {
-  if (event.key !== "Enter" && event.key !== " ") return;
-
-  event.preventDefault();
-  advanceCabin();
 };
 
 const handleRouteClick = (event) => {
-  if (isCompactMountainViewport()) return;
-
   const routeMarker = event.currentTarget;
   if (!routeMarker || routeMarker.disabled) return;
 
@@ -1237,18 +1575,11 @@ const handleRouteClick = (event) => {
   launchSkierRun(routeMarker.dataset.routeId);
 };
 
-const handleLiftTerminalClick = () => {
-  if (isCompactMountainViewport()) return;
-
-  // Lift terminals are the temporary reset: finished/crashed skiers go back to the top.
-  if (
-    progressionState.skierState !== skierStates.finished &&
-    progressionState.skierState !== skierStates.crashed
-  ) {
-    return;
-  }
-
+const handleLiftTerminalClick = (event) => {
+  if (!skiReturnIsAvailable()) return;
+  const transferFocus = document.activeElement === event.currentTarget;
   stageSkierAtRouteStart();
+  if (transferFocus) routeMarkers[0]?.focus({ preventScroll: true });
 };
 
 // FOREST GENERATION
@@ -1396,16 +1727,18 @@ const updateParallaxLayers = () => {
     layer.style.transform = `translate3d(${xOffset}px, ${yOffset}px, 0) scale(${scale})`;
   });
 
+  // Leave the cabin, trail signs and lower lift clear of the forest on compact screens.
+  const forestProgress = compactMountainViewport.matches ? progress * 0.22 : progress;
   if (forestBack) {
-    forestBack.style.transform = `translateY(${-progress * 12}px) scaleX(${1 + progress * 0.4}) scaleY(${1 + progress * 1.8})`;
+    forestBack.style.transform = `translateY(${-forestProgress * 12}px) scaleX(${1 + forestProgress * 0.4}) scaleY(${1 + forestProgress * 1.8})`;
   }
 
   if (forestMid) {
-    forestMid.style.transform = `translateY(${-progress * 22}px) scaleX(${1 + progress * 0.6}) scaleY(${1 + progress * 2})`;
+    forestMid.style.transform = `translateY(${-forestProgress * 22}px) scaleX(${1 + forestProgress * 0.6}) scaleY(${1 + forestProgress * 2})`;
   }
 
   if (forestFront) {
-    forestFront.style.transform = `translateY(${-progress * 36}px) scaleX(${1 + progress * 0.8}) scaleY(${1 + progress * 2.8})`;
+    forestFront.style.transform = `translateY(${-forestProgress * 36}px) scaleX(${1 + forestProgress * 0.8}) scaleY(${1 + forestProgress * 2.8})`;
   }
 
   if (forestMist) {
@@ -1435,11 +1768,13 @@ if (parallaxScene && parallaxLayers.length) {
   renderPathMarkers();
   renderCabinUnlocks();
 
-  if (cabinCharacter) {
-    // Cabin clicks progress the wake-up sequence; route markers launch skier runs after activation.
-    cabinCharacter.addEventListener("click", advanceCabin);
-    cabinCharacter.addEventListener("keydown", handleCabinKeydown);
+  if (skiStatus && skier && cabinCharacter) {
+    skiWind = createSkiWind();
+    renderSkiState();
+    skiStatus.hidden = false;
   }
+
+  if (cabinCharacter) cabinCharacter.addEventListener("click", advanceCabin);
 
   routeMarkers.forEach((routeMarker) => {
     routeMarker.addEventListener("click", handleRouteClick);
@@ -1456,10 +1791,23 @@ if (parallaxScene && parallaxLayers.length) {
   if (sunCharacter) {
     parallaxScene.addEventListener("click", handleSunSceneClick);
     sunCharacter.addEventListener("keydown", handleSunKeydown);
+    parallaxScene.addEventListener("pointermove", trackSunPointer);
+    parallaxScene.addEventListener("pointerleave", () => {
+      clearSunVolley();
+      if (parallaxScene.classList.contains("is-sun-toasted")) sunToast.hidden = true;
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) {
+        clearSunVolley();
+        clearSunToast();
+      }
+    });
+    reduceMotion.addEventListener("change", clearSunVolley);
+    window.addEventListener("scroll", clearSunVolley, { passive: true });
+    window.addEventListener("resize", clearSunVolley);
   }
   // Scroll drives the movement; resize updates the math when hero height changes.
   window.addEventListener("scroll", requestParallaxUpdate);
   window.addEventListener("resize", requestParallaxUpdate);
   window.addEventListener("mousemove", updateMousePosition);
-  window.addEventListener("mousemove", updateSunCursor);
 }

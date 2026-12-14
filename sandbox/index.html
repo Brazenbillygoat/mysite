@@ -56,6 +56,9 @@
           <li class="nav-item custom-nav-link-style">
             <a class="nav-link" href="#contact-info-section-title">Contact</a>
           </li>
+          <li class="nav-item">
+            <button class="nav-link ski-wind-toggle" type="button" hidden>Pause wind</button>
+          </li>
         </ul>
         <div class="contact-links">
           <a id="github-logo" href="https://github.com/Brazenbillygoat" target="_blank"
@@ -97,6 +100,11 @@
           <span class="sun-mouth"></span>
         </div>
       </div>
+      <div class="sun-effects" aria-hidden="true">
+        <span class="sun-aim" hidden></span>
+        <span class="sun-toast" hidden></span>
+      </div>
+      <span class="sun-status sr-only" role="status"></span>
 
       <!-- <div>Icons made by <a href="https://www.flaticon.com/authors/freepik" title="Freepik">Freepik</a> from <a href="https://www.flaticon.com/"     title="Flaticon">www.flaticon.com</a></div> -->
       <img
@@ -113,6 +121,7 @@
       <div class="text-layer">
         <h1>Hyrum Butler</h1>
         <h2 id="sub-title" class="sub-title">Full-stack software engineer.</h2>
+        <p class="ski-status" role="status" hidden></p>
       </div>
       <img
         class="scene-layer bottom-cloud"
@@ -126,7 +135,7 @@
         data-scale-end="4"
       />
       <div class="mountain-stage">
-        <div class="cabin-character" aria-label="Wake the cabin" role="button" tabindex="0">
+        <button class="cabin-character" type="button" aria-label="Wake the cabin">
           <svg class="cabin-svg" viewBox="0 0 120 90" aria-hidden="true">
             <path class="cabin-chimney" d="M82 20 H94 V40 H82 Z" />
             <path class="cabin-roof" d="M12 44 L60 10 L108 44 Z" />
@@ -134,16 +143,15 @@
             <path class="cabin-door" d="M52 58 H68 V82 H52 Z" />
             <path class="cabin-window cabin-window-left" d="M32 54 H46 V66 H32 Z" />
             <path class="cabin-window cabin-window-right" d="M74 54 H88 V66 H74 Z" />
-            <g class="cabin-smoke">
-              <circle cx="90" cy="16" r="5" />
-              <circle cx="84" cy="10" r="6" />
-              <circle cx="93" cy="5" r="9" />
-            </g>
+            <path
+              class="cabin-smoke"
+              d="M86 20c-5-2-7-7-5-11-7 1-13-2-15-8-8 2-16-1-19-8-8 0-14-4-14-9 0-6 7-9 15-8 7 1 11 4 13 7 8-2 16 2 19 7 8-1 14 3 15 9 6 2 9 7 7 12-2 5-8 8-16 9Z"
+            />
           </svg>
-        </div>
+        </button>
 
-        <div class="mountain-lift" aria-hidden="true">
-          <svg class="lift-svg" viewBox="0 0 100 100" preserveAspectRatio="none">
+        <div class="mountain-lift">
+          <svg class="lift-svg" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
             <path class="lift-cable" data-lift-cable-segment d="M 48.5 23 C 53 27, 58 31, 61 27" />
             <path class="lift-cable" data-lift-cable-segment d="M 61 27 C 67 43, 72 56, 78 61" />
           </svg>
@@ -169,13 +177,17 @@
           <button
             class="lift-terminal lift-terminal-top"
             type="button"
+            disabled
             aria-label="Return to route start"
           ></button>
           <button
             class="lift-terminal lift-terminal-bottom"
             type="button"
+            disabled
             aria-label="Ride lift to route start"
-          ></button>
+          >
+            <span class="lift-return-label" aria-hidden="true">Lift</span>
+          </button>
 
           <span class="lift-car" aria-hidden="true">
             <span class="lift-car-wheel"></span>
@@ -209,6 +221,7 @@
           <span class="route-marker-post" aria-hidden="true"></span>
           <span class="route-marker-sign" aria-hidden="true">
             <span class="route-marker-symbol"></span>
+            <span class="route-marker-label">Easy</span>
           </span>
         </button>
 
@@ -217,11 +230,12 @@
           type="button"
           disabled
           data-route-id="intermediateMountainRoute"
-          aria-label="Launch intermediate ski route"
+          aria-label="Blue trail (intermediate)"
         >
           <span class="route-marker-post" aria-hidden="true"></span>
           <span class="route-marker-sign" aria-hidden="true">
             <span class="route-marker-symbol"></span>
+            <span class="route-marker-label">Blue</span>
           </span>
         </button>
 
@@ -1005,6 +1019,8 @@
       <a class="footer-link" href="https://github.com/Brazenbillygoat" target="_blank">Github</a>
       <p>Hyrum Butler</p>
     </div>
+
+    <div class="ski-wind-flight" aria-hidden="true" hidden></div>
 
     <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.9/umd/popper.min.js"></script>

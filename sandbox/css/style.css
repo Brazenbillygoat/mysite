@@ -132,13 +132,89 @@ a:hover {
 
 .text-layer {
   position: relative;
-  z-index: 5;
+  z-index: 8;
 }
 
 .sub-title {
   font-size: 1.75rem;
   margin-top: 0;
   transition: opacity 2s;
+}
+
+.ski-wind-flight {
+  color: #19362f;
+  font:
+    italic 400 clamp(1.1rem, 2.15vw, 1.65rem) / 1 Georgia,
+    "Times New Roman",
+    serif;
+  inset: 0;
+  opacity: 0.84;
+  overflow: hidden;
+  pointer-events: none;
+  position: fixed;
+  z-index: 7;
+}
+
+.ski-wind-flight span {
+  left: 0;
+  paint-order: stroke fill;
+  position: absolute;
+  top: -0.5em;
+  white-space: pre;
+  -webkit-text-stroke: 0.12em #fff9ed;
+}
+
+.navbar-dark .navbar-nav .ski-wind-toggle {
+  background: #18352a;
+  border: 0;
+  border-radius: 999px;
+  color: #fff9ed;
+  font:
+    600 0.875rem / 1.2 system-ui,
+    sans-serif;
+  min-height: 44px;
+  padding: 0.45rem 0.8rem;
+}
+
+.ski-wind-toggle[hidden] {
+  display: none;
+}
+
+.ski-wind-toggle:focus-visible {
+  outline: 2px solid #fff9ed;
+  outline-offset: 2px;
+}
+
+.ski-status {
+  background: #f5e8cd;
+  border-radius: 0.2rem;
+  color: #352519;
+  font:
+    600 1rem / 1.4 system-ui,
+    sans-serif;
+  margin: 0.6rem auto 0;
+  max-width: calc(100% - 2rem);
+  overflow-wrap: anywhere;
+  padding: 0.22rem 0.55rem;
+  width: fit-content;
+}
+
+.has-ski-wind .ski-status {
+  clip-path: inset(50%);
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  padding: 0;
+  position: absolute;
+  white-space: nowrap;
+  width: 1px;
+}
+
+.cabin-character:focus-visible,
+.lift-terminal:focus-visible {
+  box-shadow: 0 0 0 2px #142f25;
+  outline: 2px solid #fff6da;
+  outline-offset: 2px;
 }
 
 .sun-character {
@@ -151,9 +227,129 @@ a:hover {
   z-index: 1;
 }
 
-.sun-character.is-awakened {
-  cursor: default;
+.sun-character:focus-visible {
+  outline: 3px solid #fff7ce;
+  outline-offset: 5px;
+  border-radius: 50%;
+}
+
+.sun-character[data-pokes="2"] .sun-mouth,
+.sun-character[data-pokes="3"] .sun-mouth,
+.sun-character[data-pokes="4"] .sun-mouth {
+  border-bottom: 0;
+  border-top: 3px solid #6f4b1d;
+  border-radius: 999px 999px 0 0;
+}
+
+.sun-character[data-pokes="3"] .sun-img {
+  filter: saturate(1.35) hue-rotate(-12deg);
+}
+
+.sun-character[data-pokes="4"] .sun-img {
+  filter: saturate(1.7) hue-rotate(-27deg);
+}
+
+.sun-character.is-angry .sun-img {
+  filter: saturate(1.75) hue-rotate(-35deg);
+}
+
+.sun-character.is-firing .sun-img {
+  filter: saturate(1.75) hue-rotate(-35deg) drop-shadow(0 0 12px #ff6b23);
+}
+
+.sun-effects {
+  inset: 0;
   pointer-events: none;
+  position: absolute;
+  z-index: 10;
+}
+
+.sun-fireball,
+.sun-aim,
+.sun-toast {
+  left: 0;
+  position: absolute;
+  top: 0;
+  translate: -50% -50%;
+}
+
+.sun-fireball {
+  background: radial-gradient(circle at 40% 35%, #fffbc6 10%, #ffc046 45%, #e13c20 76%);
+  border-radius: 50%;
+  box-shadow: 0 0 12px #ff7d35;
+  height: 20px;
+  width: 20px;
+}
+
+.sun-aim {
+  border: 2px dashed #bc3521;
+  border-radius: 50%;
+  box-shadow: 0 0 0 2px #fff6da;
+  height: 32px;
+  width: 32px;
+}
+
+.sun-toast {
+  background:
+    radial-gradient(ellipse at 46% 45%, #302525 8%, #4b3029 40%, transparent 65%), #a86642;
+  border: 3px solid #472722;
+  border-radius: 46% 46% 25% 25%;
+  box-shadow: 0 2px 5px #39272280;
+  height: 23px;
+  width: 26px;
+}
+
+.top-container.is-sun-toasted,
+.top-container.is-sun-toasted .sun-character {
+  cursor: none;
+}
+
+.top-container.is-sun-toasted .sun-character:not(.is-oof) .sun-mouth {
+  transform: translateX(-50%) rotate(-13deg);
+}
+
+.top-container.is-sun-night {
+  background:
+    radial-gradient(circle at 12% 21%, #fff7db 1px, transparent 2px),
+    radial-gradient(circle at 31% 14%, #fff7db 1px, transparent 2px),
+    radial-gradient(circle at 44% 33%, #b7d5ed 1px, transparent 2px),
+    radial-gradient(circle at 62% 17%, #fff7db 1px, transparent 2px),
+    radial-gradient(circle at 82% 29%, #b7d5ed 1px, transparent 2px),
+    radial-gradient(circle at 91% 12%, #fff7db 1px, transparent 2px),
+    linear-gradient(180deg, #101b40, #22335d 58%, #48617b);
+}
+
+.is-sun-night .top-cloud,
+.is-sun-night .bottom-cloud,
+.is-sun-night .mountain-img {
+  filter: brightness(0.63) saturate(0.75);
+}
+
+.is-sun-night .sun-character {
+  cursor: default;
+}
+
+.is-sun-night .sun-img {
+  opacity: 0;
+}
+
+.is-sun-night .sun-character::before {
+  background:
+    radial-gradient(circle at 28% 28%, #c8cadd 8%, transparent 9%),
+    radial-gradient(circle at 73% 60%, #c8cadd 7%, transparent 8%),
+    radial-gradient(circle at 42% 75%, #c8cadd 9%, transparent 10%), #ececf3;
+  border-radius: 50%;
+  box-shadow: 0 0 24px #b4c9ff80;
+  content: "";
+  inset: 10%;
+  position: absolute;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sun-face,
+  .sun-eye {
+    transition: none;
+  }
 }
 
 .sun-img {
@@ -259,6 +455,42 @@ a:hover {
   bottom: 18%;
   height: 20%;
   width: 18%;
+}
+
+.sun-character.is-angry .sun-eye {
+  background: #fff1c4;
+  height: 22%;
+  top: 6%;
+  transform: none;
+}
+
+.sun-character.is-angry .sun-eye::before {
+  background: #622a21;
+  border-radius: 4px;
+  content: "";
+  height: 38%;
+  left: -21%;
+  position: absolute;
+  top: -46%;
+  width: 142%;
+  z-index: 1;
+}
+
+.sun-character.is-angry .sun-eye-left::before {
+  transform: rotate(25deg);
+}
+
+.sun-character.is-angry .sun-eye-right::before {
+  transform: rotate(-25deg);
+}
+
+.sun-character.is-angry .sun-mouth {
+  background: linear-gradient(#fff1c4 0 29%, #57241c 30%);
+  border: 2px solid #622a21;
+  border-radius: 55% 55% 24% 24%;
+  bottom: 16%;
+  height: 32%;
+  width: 51%;
 }
 
 .top-cloud {
@@ -372,9 +604,13 @@ a:hover {
 }
 
 .cabin-character {
+  background: transparent;
+  border: 0;
   cursor: pointer;
+  font-size: inherit;
   height: 52em;
   left: 44%;
+  padding: 0;
   pointer-events: auto;
   position: absolute;
   top: 20%;
@@ -382,7 +618,7 @@ a:hover {
   z-index: 6;
 }
 
-.cabin-character.is-disabled {
+.cabin-character:disabled {
   cursor: default;
   pointer-events: none;
 }
@@ -390,6 +626,7 @@ a:hover {
 .cabin-svg {
   display: block;
   height: 100%;
+  overflow: visible;
   width: 100%;
 }
 
@@ -417,8 +654,13 @@ a:hover {
 }
 
 .cabin-smoke {
-  fill: rgba(28, 26, 24, 0.7);
+  fill: #e3ece9;
   opacity: 0;
+  pointer-events: none;
+  stroke: #50666a;
+  stroke-linejoin: round;
+  stroke-width: 2.5;
+  transform-origin: 88px 20px;
   transition: opacity 220ms ease;
 }
 
@@ -426,6 +668,18 @@ a:hover {
 .cabin-character.is-lit .cabin-smoke,
 .cabin-character.is-activated .cabin-smoke {
   opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cabin-character.is-smoking .cabin-smoke {
+    animation: cabin-smoke-drift 3s ease-in-out 1;
+  }
+}
+
+@keyframes cabin-smoke-drift {
+  45% {
+    transform: skewX(9deg) scale(1.09);
+  }
 }
 
 .cabin-character.is-lit .cabin-window,
@@ -526,8 +780,13 @@ a:hover {
   width: 32em;
 }
 
-.lift-terminal:focus {
+.lift-terminal:focus:not(:focus-visible) {
   outline: none;
+}
+
+.lift-terminal:disabled {
+  cursor: default;
+  pointer-events: none;
 }
 
 .lift-terminal-top {
@@ -895,6 +1154,31 @@ a:hover {
   border-radius: 1em;
 }
 
+.route-marker-label,
+.lift-return-label {
+  display: none;
+}
+
+@media (width > 1000px) {
+  .route-marker {
+    height: 24px;
+    width: 24px;
+  }
+
+  .route-marker-easy {
+    left: calc(44.5% + 13px);
+  }
+
+  .route-marker-intermediate {
+    left: calc(44.5% - 13px);
+  }
+
+  .route-marker-sign,
+  .route-marker-post {
+    translate: 8px;
+  }
+}
+
 /* Disabled until the cabin reaches the activated state. */
 .route-marker:disabled {
   cursor: default;
@@ -955,8 +1239,9 @@ a:hover {
 
 /* Keyboard focus ring for accessibility without changing the visual shape. */
 .route-marker:focus-visible {
-  outline: 3px solid #fff7d6;
-  outline-offset: 3px;
+  box-shadow: 0 0 0 2px #142f25;
+  outline: 2px solid #fff6da;
+  outline-offset: 2px;
 }
 
 .supplies-cabin {
@@ -1120,16 +1405,96 @@ a:hover {
 }
 
 @media (max-width: 1000px) {
+  .top-container {
+    display: flex;
+    flex-direction: column;
+    row-gap: 2rem;
+  }
+
   .mountain-stage {
     --mountain-prop-unit: 0.62px;
+    /* Let the foreground overlap the whole stage when the image is shorter than the hero. */
+    margin: auto auto 0;
+  }
+
+  .forest-line {
+    height: clamp(27px, 12vw, 110px);
   }
 
   .cabin-character,
-  .route-marker,
-  .lift-terminal,
-  .mountain-skier {
-    cursor: default;
-    pointer-events: none;
+  .lift-terminal {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  .cabin-svg {
+    height: 52em;
+    inset: 0 auto auto 0;
+    position: absolute;
+    width: 70em;
+  }
+
+  .route-marker {
+    height: 44px;
+    top: 48%;
+    width: 52px;
+  }
+
+  .route-marker-easy {
+    left: calc(50% - 29px);
+  }
+
+  .route-marker-intermediate {
+    left: calc(50% + 29px);
+  }
+
+  .route-marker:disabled,
+  .lift-terminal-top,
+  .lift-terminal-bottom:disabled {
+    display: none;
+  }
+
+  .route-marker-post {
+    height: 27px;
+    left: calc(50% - 2px);
+    width: 4px;
+  }
+
+  .route-marker:not(:disabled) .route-marker-sign,
+  .lift-return-label {
+    align-items: center;
+    background: #f2d39a;
+    border: 2px solid #4b2c16;
+    border-radius: 3px 2px 3px 2px;
+    box-shadow: 0 2px 0 #4b2c1650;
+    color: #352519;
+    display: flex;
+    font:
+      700 0.75rem / 1 system-ui,
+      sans-serif;
+    gap: 0.2rem;
+    height: 25px;
+    inset: 4px 0 auto;
+    justify-content: center;
+    position: absolute;
+    width: auto;
+  }
+
+  .route-marker-label {
+    display: inline;
+  }
+
+  .route-marker-symbol {
+    flex: 0 0 6px;
+    height: 6px;
+    width: 6px;
+  }
+
+  .lift-terminal-bottom {
+    left: 78%;
+    top: 64%;
+    transform: translate(-50%, -100%);
+    width: 50px;
   }
 }
 
@@ -1141,6 +1506,16 @@ a:hover {
 
   50% {
     transform: translateY(-1.6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mountain-skier.is-skiing .skier-svg {
+    animation: none;
+  }
+
+  .cabin-smoke {
+    transition: none;
   }
 }
 
