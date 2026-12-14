@@ -106,7 +106,6 @@ const sunShotIntervalMs = 1000 / 1.5;
 const sunWindupMs = 360;
 const sunHitRadius = 12;
 
-let skiWind = null;
 let sunAwakened = false;
 let sunPokes = 0;
 let sunVolley = null;
@@ -1170,12 +1169,11 @@ const skiWindPoint = (track, distance) => {
   };
 };
 
-const createSkiWind = () => {
+const startSkiWind = (phrase) => {
   const layer = document.querySelector(".ski-wind-flight");
   const toggle = document.querySelector(".ski-wind-toggle");
-  if (!layer || !toggle) return null;
+  if (!layer || !toggle) return;
 
-  let hint = "";
   let paused = false;
   let frame = null;
   let lastTime = null;
@@ -1214,13 +1212,13 @@ const createSkiWind = () => {
   };
 
   const restart = () => {
-    if (layer.hidden || !hint) return;
+    if (layer.hidden) return;
     stop();
 
     const { clientWidth, clientHeight } = document.documentElement;
     track = buildSkiWindTrack(clientWidth, clientHeight);
     speed = Math.min(225, Math.max(115, clientWidth * 0.16));
-    const letters = Array.from(hint, (letter) => {
+    const letters = Array.from(phrase, (letter) => {
       const element = document.createElement("span");
       element.textContent = letter;
       return element;
@@ -1245,7 +1243,6 @@ const createSkiWind = () => {
   const sync = () => {
     const moving = !paused && !reduceMotion.matches;
     layer.hidden = !moving;
-    document.body.classList.toggle("has-ski-wind", moving);
     toggle.hidden = reduceMotion.matches;
     toggle.textContent = moving ? "Pause wind" : "Resume wind";
     if (moving) restart();
@@ -1259,13 +1256,6 @@ const createSkiWind = () => {
   reduceMotion.addEventListener("change", sync);
   window.addEventListener("resize", restart);
   sync();
-
-  return {
-    setHint(nextHint) {
-      hint = nextHint;
-      restart();
-    },
-  };
 };
 
 // SKIER RUN STATE
@@ -1371,10 +1361,7 @@ const renderSkiState = () => {
   if (!skiStatus) return;
 
   const status = getSkiPrompt();
-  if (skiStatus.textContent !== status) {
-    skiStatus.textContent = status;
-    skiWind?.setHint(status);
-  }
+  if (skiStatus.textContent !== status) skiStatus.textContent = status;
 };
 
 // Keep every route marker tied to the same skier state.
@@ -1769,9 +1756,9 @@ if (parallaxScene && parallaxLayers.length) {
   renderCabinUnlocks();
 
   if (skiStatus && skier && cabinCharacter) {
-    skiWind = createSkiWind();
     renderSkiState();
     skiStatus.hidden = false;
+    startSkiWind("Just passing through.");
   }
 
   if (cabinCharacter) cabinCharacter.addEventListener("click", advanceCabin);
