@@ -38,6 +38,7 @@
     state.progressCheckpointX = state.glyphs[0]?.x ?? 0;
     state.progressCheckpointTime = state.time;
     state.stalledFor = 0;
+    state.circleRoutes = [];
     state.cycles += 1;
     return state;
   };
@@ -79,6 +80,7 @@
       cycles: -1,
       encounters: 0,
       recoveryEvents: 0,
+      circleRoutes: [],
       completed: false,
     };
 
@@ -314,12 +316,30 @@
       (maximum, glyph) => Math.max(maximum, getGlyphRadius(glyph)),
       0
     );
+    let circleIndex = 0;
 
     obstacles.forEach((obstacle) => {
       if (obstacle.type !== "circle") return;
       const steeringRadius = obstacle.radius + maximumGlyphRadius;
-      if (Math.abs(state.baseline - obstacle.y) >= steeringRadius) return;
-      const side = chooseCircleSteeringSide(state, obstacle, steeringRadius);
+      const steeringReach = steeringRadius / Math.sqrt(0.6);
+      const routeIndex = circleIndex;
+      circleIndex += 1;
+      const phraseLeft = state.glyphs[0]?.x ?? Infinity;
+      const phraseRight = state.glyphs.at(-1)?.x ?? -Infinity;
+      let route = state.circleRoutes[routeIndex];
+
+      if (route && phraseLeft > obstacle.x + steeringReach) {
+        state.circleRoutes[routeIndex] = null;
+        route = null;
+      }
+      if (!route) {
+        const isApproaching =
+          phraseRight >= obstacle.x - steeringReach && phraseLeft <= obstacle.x + steeringReach;
+        if (!isApproaching || Math.abs(state.baseline - obstacle.y) >= steeringRadius) return;
+        route = { side: chooseCircleSteeringSide(state, obstacle, steeringRadius) };
+        state.circleRoutes[routeIndex] = route;
+      }
+      const side = route.side;
 
       state.glyphs.forEach((glyph) => {
         const glyphRadius = getGlyphRadius(glyph);
@@ -341,6 +361,7 @@
         if (glyph.vy * side < 0) glyph.vy *= 0.55;
       });
     });
+    state.circleRoutes.length = circleIndex;
   };
 
   const updateStallRecovery = (state) => {

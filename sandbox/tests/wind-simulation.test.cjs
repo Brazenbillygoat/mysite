@@ -426,6 +426,134 @@ assert.ok(
 );
 assert.ok(largeMoonSpan < 400, "a large moon should not leave individual letters behind");
 
+const movingMoonState = createWindSimulation({
+  glyphWidths: Array(21).fill(10),
+  width: 1200,
+  height: 800,
+  baseline: 278,
+  drift: 168,
+});
+const movingMoon = {
+  type: "circle",
+  x: 425,
+  y: 280,
+  radius: 110,
+  snag: 0.36,
+  curl: 28,
+};
+let movingBounds = { left: 0, top: 58, right: 1200, bottom: 782 };
+let movingMoonCompletedAt = null;
+let movingMoonResized = false;
+let movingMoonMinimumClearance = Infinity;
+let movingMoonMaximumInside = 0;
+let movingMoonMaximumVerticalGap = 0;
+let movingMoonMaximumWrongSide = 0;
+let movingMoonMinimumMeanStep = Infinity;
+let movingMoonMinimumBaseline = Infinity;
+let movingMoonMaximumBaseline = -Infinity;
+let previousMovingMoonMean =
+  movingMoonState.glyphs.reduce((total, glyph) => total + glyph.x, 0) /
+  movingMoonState.glyphs.length;
+const movingMoonSides = new Set();
+
+for (let frame = 0; frame < 20 * 60; frame += 1) {
+  let steeringReach = (movingMoon.radius + 5) / Math.sqrt(0.6);
+  let leadingX = movingMoonState.glyphs.at(-1).x;
+  let rampProgress = Math.min(
+    Math.max((leadingX - (movingMoon.x - steeringReach)) / (steeringReach * 2), 0),
+    1
+  );
+  let baseline = movingMoon.y - 2 + rampProgress * 4;
+
+  if (!movingMoonResized && leadingX > movingMoon.x - steeringReach + 28) {
+    assert.equal(movingMoonState.circleRoutes[0]?.side, -1, "scroll should choose the upper route");
+    const widthRatio = 1240 / movingMoonState.width;
+    resizeWindSimulation(movingMoonState, {
+      width: 1240,
+      height: 800,
+      baseline,
+    });
+    movingMoon.x *= widthRatio;
+    movingBounds = {
+      ...movingBounds,
+      right: 1240,
+    };
+    movingMoonResized = true;
+    steeringReach = (movingMoon.radius + 5) / Math.sqrt(0.6);
+    leadingX = movingMoonState.glyphs.at(-1).x;
+    rampProgress = Math.min(
+      Math.max((leadingX - (movingMoon.x - steeringReach)) / (steeringReach * 2), 0),
+      1
+    );
+    baseline = movingMoon.y - 2 + rampProgress * 4;
+  }
+  movingMoonMinimumBaseline = Math.min(movingMoonMinimumBaseline, baseline);
+  movingMoonMaximumBaseline = Math.max(movingMoonMaximumBaseline, baseline);
+
+  stepWindSimulation(movingMoonState, {
+    elapsed: 1 / 60,
+    baseline,
+    drift: 168,
+    obstacles: [movingMoon],
+    bounds: movingBounds,
+  });
+  const activeRoute = movingMoonState.circleRoutes[0];
+  if (activeRoute) movingMoonSides.add(activeRoute.side);
+  const distances = movingMoonState.glyphs.map((glyph) =>
+    Math.hypot(glyph.x - movingMoon.x, glyph.y - movingMoon.y)
+  );
+  movingMoonMinimumClearance = Math.min(
+    movingMoonMinimumClearance,
+    ...distances.map((distance) => distance - movingMoon.radius)
+  );
+  movingMoonMaximumInside = Math.max(
+    movingMoonMaximumInside,
+    distances.filter((distance) => distance < movingMoon.radius).length
+  );
+  movingMoonMaximumVerticalGap = Math.max(
+    movingMoonMaximumVerticalGap,
+    ...movingMoonState.glyphs
+      .slice(1)
+      .map((glyph, index) => Math.abs(glyph.y - movingMoonState.glyphs[index].y))
+  );
+  movingMoonMaximumWrongSide = Math.max(
+    movingMoonMaximumWrongSide,
+    movingMoonState.glyphs.filter(
+      (glyph) => Math.abs(glyph.x - movingMoon.x) < movingMoon.radius && glyph.y >= movingMoon.y
+    ).length
+  );
+  const mean =
+    movingMoonState.glyphs.reduce((total, glyph) => total + glyph.x, 0) /
+    movingMoonState.glyphs.length;
+  movingMoonMinimumMeanStep = Math.min(movingMoonMinimumMeanStep, mean - previousMovingMoonMean);
+  previousMovingMoonMean = mean;
+  if (movingMoonState.completed) {
+    movingMoonCompletedAt = frame / 60;
+    break;
+  }
+}
+
+assert.equal(movingMoonResized, true, "the moving moon fixture should resize during approach");
+assert.ok(
+  movingMoonMinimumBaseline <= 278 && movingMoonMaximumBaseline >= 282,
+  "the moving fixture should cross the moon center during its scroll ramp"
+);
+assert.deepEqual([...movingMoonSides], [-1], "scroll and resize should not flip the chosen route");
+assert.ok(movingMoonMinimumClearance >= 0, "the moving phrase should stay outside the moon");
+assert.equal(movingMoonMaximumInside, 0, "the moving moon should hide no letter centers");
+assert.ok(movingMoonMaximumVerticalGap < 45, "the moving phrase should stay locally coherent");
+assert.equal(movingMoonMaximumWrongSide, 0, "the phrase should remain on its chosen side");
+assert.ok(movingMoonMinimumMeanStep > 0, "the moving phrase should keep making forward progress");
+assert.ok(
+  movingMoonCompletedAt !== null && movingMoonCompletedAt < 16,
+  "the moving phrase should clear the resized moon"
+);
+assert.equal(
+  movingMoonState.circleRoutes[0],
+  null,
+  "the route should release after the phrase clears"
+);
+
 const constrainedWidth = 1366;
 const constrainedHeight = 768;
 const constrainedScrollOffset = constrainedHeight * 0.25;
