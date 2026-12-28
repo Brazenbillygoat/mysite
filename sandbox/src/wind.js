@@ -29,10 +29,15 @@
       glyph.vx = state.drift * (0.82 + index / Math.max(40, state.glyphs.length * 5));
       glyph.vy = 0;
       glyph.snagRemaining = 0;
+      glyph.contactDuration = 0;
+      glyph.escapeRemaining = 0;
       glyph.lastEncounter = -1;
       cursor += glyph.width + state.spacing;
     });
     state.completed = false;
+    state.progressCheckpointX = state.glyphs[0]?.x ?? 0;
+    state.progressCheckpointTime = state.time;
+    state.stalledFor = 0;
     state.cycles += 1;
     return state;
   };
@@ -66,11 +71,14 @@
         vy: 0,
         phase: index * 0.67,
         snagRemaining: 0,
+        contactDuration: 0,
+        escapeRemaining: 0,
         lastEncounter: -1,
       })),
       time: 0,
       cycles: -1,
       encounters: 0,
+      recoveryEvents: 0,
       completed: false,
     };
 
@@ -99,6 +107,34 @@
       const radius = getGlyphRadius(glyph);
       glyph.y = clamp(glyph.y, state.bounds.top + radius, state.bounds.bottom - radius);
     });
+    return state;
+  };
+
+  const resizeWindGlyphs = (state, glyphWidths) => {
+    if (!Array.isArray(glyphWidths) || glyphWidths.length !== state.glyphs.length) return state;
+
+    const firstGlyph = state.glyphs[0];
+    const lastGlyph = state.glyphs[state.glyphs.length - 1];
+    const center = firstGlyph
+      ? (firstGlyph.x - firstGlyph.width / 2 + lastGlyph.x + lastGlyph.width / 2) / 2
+      : 0;
+
+    state.glyphs.forEach((glyph, index) => {
+      glyph.width = Math.max(2, glyphWidths[index]);
+    });
+
+    const phraseWidth = state.glyphs.reduce(
+      (total, glyph, index) => total + glyph.width + (index ? state.spacing : 0),
+      0
+    );
+    let cursor = center - phraseWidth / 2;
+    state.glyphs.forEach((glyph) => {
+      glyph.x = cursor + glyph.width / 2;
+      cursor += glyph.width + state.spacing;
+    });
+    state.progressCheckpointX = state.glyphs[0]?.x ?? 0;
+    state.progressCheckpointTime = state.time;
+    state.stalledFor = 0;
     return state;
   };
 
@@ -144,7 +180,7 @@
     const deltaX = glyph.x - obstacle.x;
     const deltaY = glyph.y - obstacle.y;
     const distance = Math.hypot(deltaX, deltaY);
-    if (distance >= radius) return;
+    if (distance >= radius) return false;
 
     const normalX = distance > 0.001 ? deltaX / distance : 0;
     const normalY = distance > 0.001 ? deltaY / distance : -1;
@@ -152,6 +188,7 @@
     glyph.x += normalX * penetration;
     glyph.y += normalY * penetration;
     noteEncounter(state, glyph, obstacle, normalX, normalY);
+    return true;
   };
 
   const collideWithSegment = (state, glyph, obstacle) => {
@@ -168,7 +205,7 @@
         const deltaX = glyph.x - nearest.x;
         const deltaY = glyph.y - nearest.y;
         const distance = Math.hypot(deltaX, deltaY);
-        if (distance >= radius) return;
+        if (distance >= radius) return false;
         if (distance > 0.001) {
           normalX = deltaX / distance;
           normalY = deltaY / distance;
@@ -177,22 +214,22 @@
         glyph.x += normalX * penetration;
         glyph.y += normalY * penetration;
         noteEncounter(state, glyph, obstacle, normalX, normalY);
-        return;
+        return true;
       }
 
       const signedDistance = (glyph.x - nearest.x) * normalX + (glyph.y - nearest.y) * normalY;
-      if (signedDistance >= radius || signedDistance < -radius * 4) return;
+      if (signedDistance >= radius || signedDistance < -radius * 4) return false;
       const penetration = radius - signedDistance;
       glyph.x += normalX * penetration;
       glyph.y += normalY * penetration;
       noteEncounter(state, glyph, obstacle, normalX, normalY);
-      return;
+      return true;
     }
 
     const deltaX = glyph.x - nearest.x;
     const deltaY = glyph.y - nearest.y;
     const distance = Math.hypot(deltaX, deltaY);
-    if (distance >= radius) return;
+    if (distance >= radius) return false;
     if (distance > 0.001) {
       normalX = deltaX / distance;
       normalY = deltaY / distance;
@@ -201,6 +238,7 @@
     glyph.x += normalX * penetration;
     glyph.y += normalY * penetration;
     noteEncounter(state, glyph, obstacle, normalX, normalY);
+    return true;
   };
 
   const applyNeighborSprings = (state, forces) => {
@@ -217,7 +255,7 @@
       forces[index - 1].y += verticalForce;
       forces[index].y -= verticalForce;
 
-      const minimumGap = targetGap * 0.2;
+      const minimumGap = targetGap * 0.64;
       if (gap < minimumGap) {
         const orderForce = (minimumGap - gap) * 34;
         forces[index - 1].x -= orderForce;
@@ -231,7 +269,7 @@
       const previous = state.glyphs[index - 1];
       const current = state.glyphs[index];
       const targetGap = (previous.width + current.width) / 2 + state.spacing;
-      const minimumGap = targetGap * 0.12;
+      const minimumGap = targetGap * 0.72;
       if (current.x >= previous.x + minimumGap) continue;
 
       const center = (current.x + previous.x) / 2;
@@ -240,6 +278,44 @@
       previous.vx = Math.min(previous.vx, current.vx);
       current.vx = Math.max(current.vx, previous.vx);
     }
+  };
+
+  const limitPhraseStretch = (state) => {
+    for (let index = 1; index < state.glyphs.length; index += 1) {
+      const previous = state.glyphs[index - 1];
+      const current = state.glyphs[index];
+      const targetGap = (previous.width + current.width) / 2 + state.spacing;
+      const maximumGap = Math.max(targetGap * 1.45, targetGap + 5);
+      if (current.x <= previous.x + maximumGap) continue;
+
+      current.x = previous.x + maximumGap;
+      current.vx = Math.min(current.vx, previous.vx + state.drift * 0.18);
+    }
+  };
+
+  const updateStallRecovery = (state) => {
+    const checkpointDuration = state.time - state.progressCheckpointTime;
+    if (checkpointDuration < 0.65 || !state.glyphs.length) return;
+
+    const firstX = state.glyphs[0].x;
+    const minimumProgress = state.drift * checkpointDuration * 0.14;
+    if (firstX - state.progressCheckpointX < minimumProgress) {
+      state.stalledFor += checkpointDuration;
+    } else {
+      state.stalledFor = Math.max(0, state.stalledFor - checkpointDuration * 0.5);
+    }
+    state.progressCheckpointX = firstX;
+    state.progressCheckpointTime = state.time;
+
+    if (state.stalledFor < 1.3) return;
+    state.glyphs.forEach((glyph) => {
+      glyph.contactDuration = 0;
+      glyph.snagRemaining = 0;
+      glyph.escapeRemaining = Math.max(glyph.escapeRemaining, 1.35);
+      glyph.vx = Math.max(glyph.vx, state.drift * 0.78);
+    });
+    state.stalledFor = 0;
+    state.recoveryEvents += 1;
   };
 
   const stepWindSimulation = (
@@ -265,7 +341,7 @@
       const forces = state.glyphs.map((glyph) => {
         const wave = Math.sin(state.time * 2.1 + glyph.phase) * 5.2;
         const targetY = state.baseline + wave;
-        const recovery = glyph.snagRemaining > 0 ? 1.5 : 2.8;
+        const recovery = glyph.escapeRemaining > 0 ? 5.2 : glyph.snagRemaining > 0 ? 1.5 : 2.8;
         glyph.snagRemaining = Math.max(0, glyph.snagRemaining - stepDuration);
         return {
           x: (state.drift - glyph.vx) * recovery + Math.cos(state.time + glyph.phase) * 3,
@@ -276,17 +352,40 @@
       applyNeighborSprings(state, forces);
 
       state.glyphs.forEach((glyph, index) => {
+        const escaping = glyph.escapeRemaining > 0;
+        glyph.escapeRemaining = Math.max(0, glyph.escapeRemaining - stepDuration);
         glyph.vx += forces[index].x * stepDuration;
         glyph.vy += forces[index].y * stepDuration;
-        glyph.vx = clamp(glyph.vx, 8, Math.max(40, state.drift * 1.75));
+        glyph.vx = clamp(
+          glyph.vx,
+          escaping ? state.drift * 0.62 : 8,
+          Math.max(40, state.drift * 1.75)
+        );
         glyph.vy = clamp(glyph.vy, -180, 180);
         glyph.x += glyph.vx * stepDuration;
         glyph.y += glyph.vy * stepDuration;
 
-        obstacles.forEach((obstacle) => {
-          if (obstacle.type === "circle") collideWithCircle(state, glyph, obstacle);
-          if (obstacle.type === "segment") collideWithSegment(state, glyph, obstacle);
-        });
+        let collided = false;
+        if (!escaping) {
+          obstacles.forEach((obstacle) => {
+            if (obstacle.type === "circle") {
+              collided = collideWithCircle(state, glyph, obstacle) || collided;
+            }
+            if (obstacle.type === "segment") {
+              collided = collideWithSegment(state, glyph, obstacle) || collided;
+            }
+          });
+        }
+
+        glyph.contactDuration = collided
+          ? glyph.contactDuration + stepDuration
+          : Math.max(0, glyph.contactDuration - stepDuration * 0.65);
+        if (glyph.contactDuration >= 0.34) {
+          glyph.contactDuration = 0;
+          glyph.snagRemaining = 0;
+          glyph.escapeRemaining = Math.max(glyph.escapeRemaining, 1.05);
+          glyph.vx = Math.max(glyph.vx, state.drift * 0.72);
+        }
 
         const radius = getGlyphRadius(glyph);
         if (glyph.y < state.bounds.top + radius) {
@@ -300,6 +399,8 @@
       });
 
       enforceReadingOrder(state);
+      limitPhraseStretch(state);
+      updateStallRecovery(state);
     }
 
     state.completed = Boolean(
@@ -312,6 +413,7 @@
   return {
     createWindSimulation,
     resetWindSimulation,
+    resizeWindGlyphs,
     resizeWindSimulation,
     stepWindSimulation,
   };

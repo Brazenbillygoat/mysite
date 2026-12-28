@@ -198,6 +198,10 @@ class MockElement extends MockEventTarget {
 
   removeAttribute(name) {
     this.attributes.delete(name);
+    if (name.startsWith("data-")) {
+      const property = name.slice(5).replace(/-([a-z])/g, (_match, letter) => letter.toUpperCase());
+      delete this.dataset[property];
+    }
   }
 
   contains(candidate) {
@@ -244,7 +248,31 @@ class MockElement extends MockEventTarget {
     if (this.hidden && this.collapseWhenHidden) {
       return { left: 0, top: 0, right: 0, bottom: 0, width: 0, height: 0 };
     }
-    const source = typeof this._rect === "function" ? this._rect() : this._rect || {};
+    let source = typeof this._rect === "function" ? this._rect() : this._rect || {};
+    if (!this._rect && "glyph" in this.dataset) {
+      source = { width: this.ownerDocument.glyphWidth, height: 28 };
+    }
+    if (!this._rect && this.parentElement?.classList.contains("forest-line")) {
+      const parent = this.parentElement.getBoundingClientRect();
+      const heightRatio = this.classList.contains("forest-layer-back")
+        ? 0.52
+        : this.classList.contains("forest-layer-mid")
+          ? 0.68
+          : 0.88;
+      const transform = this.style.transform || "";
+      const translateY = Number(transform.match(/translateY\((-?[\d.]+)px\)/)?.[1] || 0);
+      const scaleX = Number(transform.match(/scaleX\(([\d.]+)\)/)?.[1] || 1);
+      const scaleY = Number(transform.match(/scaleY\(([\d.]+)\)/)?.[1] || 1);
+      const width = parent.width * scaleX;
+      const height = parent.height * heightRatio * scaleY;
+      const bottom = parent.bottom + translateY;
+      source = {
+        left: parent.left + (parent.width - width) / 2,
+        top: bottom - height,
+        width,
+        height,
+      };
+    }
     const left = source.left || 0;
     const top = source.top || 0;
     const width = source.width || 0;
@@ -272,6 +300,7 @@ class MockDocument extends MockEventTarget {
     this.selectorMap = new Map();
     this.hidden = false;
     this.activeElement = null;
+    this.glyphWidth = 10;
     this.documentElement = new MockElement(this, {
       tagName: "html",
       clientWidth: 1200,
@@ -416,6 +445,24 @@ Object.assign(window, {
 const rect = (left, top, width, height) => ({ left, top, width, height });
 const scrollingRect = (left, top, width, height) => () =>
   rect(left, top - window.scrollY, width, height);
+const transformedRect = (baseRect, element) => {
+  const base = baseRect();
+  const transform = element.style.transform || "";
+  const translate = transform.match(
+    /translate3d\((-?[\d.]+)px,\s*(-?[\d.]+)px,\s*0\)\s*scale\(([\d.]+)\)/
+  );
+  const x = Number(translate?.[1] || 0);
+  const y = Number(translate?.[2] || 0);
+  const scale = Number(translate?.[3] || 1);
+  const width = base.width * scale;
+  const height = base.height * scale;
+  return rect(
+    base.left + x - (width - base.width) / 2,
+    base.top + y - (height - base.height) / 2,
+    width,
+    height
+  );
+};
 const createElement = (selector, options = {}) => {
   const element = new MockElement(document, options);
   document.setSelector(selector, element);
@@ -442,18 +489,25 @@ const windToggle = createElement(".ski-wind-toggle", {
   className: "ski-wind-toggle",
 });
 windToggle.hidden = true;
+windToggle.setAttribute("aria-label", "Wind motion");
+windToggle.setAttribute("aria-pressed", "true");
 const skyThemeToggle = createElement(".sky-theme-toggle", {
   tagName: "button",
   className: "sky-theme-toggle",
 });
+skyThemeToggle.setAttribute("aria-label", "Night mode");
 skyThemeToggle.setAttribute("aria-pressed", "false");
 const moonFairyField = createElement(".moon-fairy-field", {
   className: "moon-fairy-field",
 });
 moonFairyField.hidden = true;
-const moonFirefly = createElement(".moon-firefly", { className: "moon-firefly" });
+const moonFirefly = createElement(".moon-firefly", {
+  className: "moon-firefly",
+});
 moonFirefly.hidden = true;
-const sunCharacter = createElement(".sun-character", {
+const sunBaseRect = scrollingRect(150, 130, 100, 100);
+let sunCharacter;
+sunCharacter = createElement(".sun-character", {
   className: "scene-layer sun-character",
   dataset: {
     xStart: "0",
@@ -463,9 +517,37 @@ const sunCharacter = createElement(".sun-character", {
     scaleStart: "1",
     scaleEnd: "5",
   },
-  rect: scrollingRect(150, 130, 100, 100),
+  rect: () => transformedRect(sunBaseRect, sunCharacter),
 });
 sunCharacter.setAttribute("role", "button");
+const topCloudBaseRect = scrollingRect(360, 90, 260, 90);
+let topCloud;
+topCloud = createElement(".top-cloud", {
+  className: "scene-layer top-cloud",
+  dataset: {
+    xStart: "0",
+    xEnd: "-8rem",
+    yStart: "0",
+    yEnd: "12rem",
+    scaleStart: "1",
+    scaleEnd: "1.4",
+  },
+  rect: () => transformedRect(topCloudBaseRect, topCloud),
+});
+const bottomCloudBaseRect = scrollingRect(720, 250, 300, 110);
+let bottomCloud;
+bottomCloud = createElement(".bottom-cloud", {
+  className: "scene-layer bottom-cloud",
+  dataset: {
+    xStart: "0",
+    xEnd: "10rem",
+    yStart: "0",
+    yEnd: "18rem",
+    scaleStart: "1",
+    scaleEnd: "1.25",
+  },
+  rect: () => transformedRect(bottomCloudBaseRect, bottomCloud),
+});
 const leftPupil = new MockElement(document, { className: "sun-pupil" });
 const rightPupil = new MockElement(document, { className: "sun-pupil" });
 sunCharacter.append(leftPupil, rightPupil);
@@ -475,18 +557,27 @@ sunAim.hidden = true;
 const sunToast = createElement(".sun-toast", { className: "sun-toast" });
 sunToast.hidden = true;
 const sunStatus = createElement(".sun-status", { className: "sun-status" });
-const cabinCharacter = createElement(".cabin-character", { className: "cabin-character" });
+const cabinCharacter = createElement(".cabin-character", {
+  className: "cabin-character",
+});
 const skier = createElement(".mountain-skier", { className: "mountain-skier" });
 const skiStatus = createElement(".ski-status", { className: "ski-status" });
 const mountainStage = createElement(".mountain-stage", {
   className: "mountain-stage",
   rect: scrollingRect(250, 220, 700, 500),
 });
+const routeMarker = new MockElement(document, {
+  tagName: "button",
+  className: "route-marker",
+  dataset: { routeId: "easyMountainRoute" },
+});
 const forestLine = createElement(".forest-line", {
   className: "forest-line",
   rect: scrollingRect(0, 675, 1200, 325),
 });
-const profileCavern = createElement(".profile-cavern", { className: "profile-cavern" });
+const profileCavern = createElement(".profile-cavern", {
+  className: "profile-cavern",
+});
 const profileLift = createElement(".profile-shaft", {
   tagName: "button",
   className: "profile-shaft",
@@ -516,6 +607,8 @@ scene.append(
   moonFairyField,
   moonFirefly,
   sunCharacter,
+  topCloud,
+  bottomCloud,
   sunEffects,
   sunAim,
   sunToast,
@@ -524,19 +617,25 @@ scene.append(
   skier,
   skiStatus,
   mountainStage,
+  routeMarker,
   forestLine
 );
 profileCavern.append(profileLift, profileLiftStatus, helloRoom, recentRoom);
-document.setSelector(".scene-layer[data-x-start]", [sunCharacter]);
+document.setSelector(".scene-layer[data-x-start]", [sunCharacter, topCloud, bottomCloud]);
 document.setSelector(".sun-pupil", [leftPupil, rightPupil]);
-document.setSelector(".route-marker", []);
+document.setSelector(".route-marker", [routeMarker]);
 document.setSelector("[data-lift-cable-segment]", []);
 document.setSelector(".profile-room[data-room]", [helloRoom, recentRoom]);
 document.setSelector(".profile-room-hello", helloRoom);
 document.setSelector("[data-tidy-item]", []);
 document.setSelector(".aquifer-details", [aquiferLeft, aquiferRight]);
 
-const observedWind = { state: null, resizeWidths: [] };
+const observedWind = {
+  state: null,
+  resizeWidths: [],
+  glyphWidths: [],
+  lastStep: null,
+};
 window.SandboxJourney = journey;
 window.SandboxWind = {
   ...wind,
@@ -548,6 +647,18 @@ window.SandboxWind = {
     observedWind.resizeWidths.push(options.width);
     return wind.resizeWindSimulation(state, options);
   },
+  resizeWindGlyphs(state, widths) {
+    observedWind.glyphWidths.push([...widths]);
+    return wind.resizeWindGlyphs(state, widths);
+  },
+  stepWindSimulation(state, options) {
+    observedWind.lastStep = {
+      baseline: options.baseline,
+      bounds: { ...options.bounds },
+      obstacles: options.obstacles.map((obstacle) => ({ ...obstacle })),
+    };
+    return wind.stepWindSimulation(state, options);
+  },
 };
 window.window = window;
 window.document = document;
@@ -558,7 +669,7 @@ const context = vm.createContext({
   $: jquery,
   document,
   getComputedStyle: () => ({ fontSize: "16px" }),
-  Math,
+  Math: Object.assign(Object.create(Math), { random: () => 0.99 }),
   performance: window.performance,
   setInterval: () => 0,
   clearInterval: () => undefined,
@@ -574,7 +685,7 @@ const scrollTo = (position) => {
   window.dispatch("scroll");
   scheduler.runFrame();
 };
-const clickMoon = () =>
+const clickSkyCharacter = () =>
   scene.dispatch("click", {
     target: sunCharacter,
     clientX: 200,
@@ -593,12 +704,53 @@ const drainTimers = async () => {
 };
 
 const run = async () => {
+  const reduceMotion = mediaQueries.get("(prefers-reduced-motion: reduce)");
   assert.equal(observedWind.state.width, 1200, "wind should start at the scene width");
+  assert.match(
+    html,
+    /class="nav-link ski-wind-toggle"[\s\S]*?aria-label="Wind motion"[\s\S]*?aria-pressed="true"/
+  );
+  assert.match(
+    html,
+    /class="nav-link sky-theme-toggle"[\s\S]*?aria-label="Night mode"[\s\S]*?aria-pressed="false"/
+  );
+  assert.equal(windToggle.getAttribute("aria-label"), "Wind motion");
+  assert.equal(windToggle.getAttribute("aria-pressed"), "true");
+  assert.equal(skyThemeToggle.getAttribute("aria-label"), "Night mode");
   scheduler.runFrame();
-  scrollTo(410);
+
+  scrollTo(120);
+  scheduler.runFrame();
+  const sceneBoundsAtSpeed = scene.getBoundingClientRect();
+  const sunBoundsAtSpeed = sunCharacter.getBoundingClientRect();
+  const sunObstacle = observedWind.lastStep.obstacles.find((obstacle) => obstacle.snag === 0.36);
+  assert.ok(sunObstacle, "wind should include the transformed sun");
+  const expectedSunX = sunBoundsAtSpeed.left - sceneBoundsAtSpeed.left + sunBoundsAtSpeed.width / 2;
+  assert.ok(
+    Math.abs(sunObstacle.x - expectedSunX) < 0.01,
+    `wind geometry should refresh after high-speed parallax updates (${sunObstacle.x}, ${expectedSunX})`
+  );
+  const forestFront = document.querySelector(".forest-layer-front");
+  const forestFrontBounds = forestFront.getBoundingClientRect();
+  const frontTreeObstacle = observedWind.lastStep.obstacles.find(
+    (obstacle) => obstacle.snag === 0.78
+  );
+  assert.ok(frontTreeObstacle, "wind should include transformed front treetops");
+  assert.ok(
+    Math.abs(
+      frontTreeObstacle.y -
+        (forestFrontBounds.top -
+          sceneBoundsAtSpeed.top +
+          forestFrontBounds.height * (0.1 + 0.025 + 0.07))
+    ) < 0.01,
+    "tree collisions should follow the rendered forest transform"
+  );
+
   scrollTo(810);
+  scheduler.runFrame();
   assert.equal(windLayer.hidden, true, "wind should hide when the visible sky runs out");
   scrollTo(0);
+  scheduler.runFrame();
   assert.equal(observedWind.state.width, 1200, "wind should measure the scene while re-entering");
   scrollTo(0);
   assert.ok(
@@ -607,10 +759,14 @@ const run = async () => {
   );
   windToggle.dispatch("click");
   assert.equal(windLayer.hidden, true, "pausing should hide and stop the wind");
+  assert.equal(windToggle.getAttribute("aria-label"), "Wind motion");
+  assert.equal(windToggle.getAttribute("aria-pressed"), "false");
   scrollTo(410);
   scrollTo(0);
   windToggle.dispatch("click");
   scheduler.runFrame();
+  assert.equal(windToggle.getAttribute("aria-label"), "Wind motion");
+  assert.equal(windToggle.getAttribute("aria-pressed"), "true");
   assert.equal(observedWind.state.width, 1200, "resuming should keep real scene dimensions");
   document.hidden = true;
   document.dispatch("visibilitychange");
@@ -624,15 +780,104 @@ const run = async () => {
     "visible tabs should resume without a collapsed size"
   );
 
+  document.glyphWidth = 18;
+  window.dispatch("resize");
+  scheduler.runFrame();
+  scheduler.runFrame();
+  assert.ok(observedWind.glyphWidths.length > 0, "resize should remeasure rendered glyphs");
+  assert.ok(
+    observedWind.glyphWidths.at(-1).every((width) => width === 18),
+    "responsive font widths should reach the simulation"
+  );
+  assert.ok(
+    observedWind.state.glyphs.every((glyph) => glyph.width === 18),
+    "responsive collision radii should use current glyph widths"
+  );
+
+  for (let poke = 0; poke < journey.SUN_POKES_TO_FIRE - 1; poke += 1) clickSkyCharacter();
+  assert.equal(String(sunCharacter.dataset.pokes), "4");
+  scene.dispatch("pointerleave");
+  scrollTo(0);
+  window.dispatch("resize");
+  document.hidden = true;
+  document.dispatch("visibilitychange");
+  document.hidden = false;
+  document.dispatch("visibilitychange");
+  reduceMotion.setMatches(true);
+  reduceMotion.setMatches(false);
+  cabinCharacter.dispatch("click");
+  cabinCharacter.dispatch("click");
+  cabinCharacter.dispatch("click");
+  routeMarker.dispatch("click");
+  assert.equal(skier.classList.contains("is-skiing"), true, "the ski run should start");
+  assert.equal(
+    String(sunCharacter.dataset.pokes),
+    "4",
+    "non-volley interruption paths should preserve partial sun reactions"
+  );
+  for (let frame = 0; frame < 180 && skier.classList.contains("is-skiing"); frame += 1) {
+    scheduler.runFrame();
+  }
+  assert.equal(skier.classList.contains("is-skiing"), false, "the ski run should finish");
+
+  clickSkyCharacter();
+  for (let frame = 0; frame < 80 && sunToast.hidden; frame += 1) scheduler.runFrame();
+  assert.equal(sunToast.hidden, false, "the preserved fifth poke should launch a live volley");
+  assert.equal(scene.classList.contains("is-sun-toasted"), true);
+  assert.equal(sunStatus.textContent, "You got toasted!");
+  document.hidden = true;
+  document.dispatch("visibilitychange");
+  document.hidden = false;
+  document.dispatch("visibilitychange");
+  assert.equal(sunToast.hidden, true, "visibility cancellation should clear the toast");
+
+  const fireballsBeforeEarnedNight = document.querySelectorAll(".sun-fireball").length;
+  for (let poke = 0; poke < journey.SUN_POKES_TO_FIRE; poke += 1) clickSkyCharacter();
+  for (let frame = 0; frame < 1200 && !scene.classList.contains("is-sun-night"); frame += 1) {
+    scene.dispatch("pointermove", {
+      target: scene,
+      clientX: 700 + Math.cos(frame * 0.17) * 350,
+      clientY: 360 + Math.sin(frame * 0.13) * 250,
+      pointerType: "mouse",
+    });
+    scheduler.runFrame();
+  }
+  assert.equal(
+    scene.classList.contains("is-sun-night"),
+    true,
+    "dodging 15 shots should earn night"
+  );
+  assert.equal(
+    document.querySelectorAll(".sun-fireball").length - fireballsBeforeEarnedNight,
+    journey.SUN_SHOT_COUNT,
+    "the earned-night path should fire all 15 shots"
+  );
+  assert.equal(sunStatus.textContent, "You dodged them all. Night has fallen.");
+  assert.equal(sunEffects.children.length, 0, "earned night should clean up every shot");
+
+  assert.equal(skyThemeToggle.getAttribute("aria-label"), "Night mode");
+  assert.equal(skyThemeToggle.getAttribute("aria-pressed"), "true");
+  skyThemeToggle.dispatch("click");
+  assert.equal(skyThemeToggle.getAttribute("aria-label"), "Night mode");
   assert.equal(skyThemeToggle.getAttribute("aria-pressed"), "false");
   skyThemeToggle.dispatch("click");
+  assert.equal(skyThemeToggle.getAttribute("aria-label"), "Night mode");
   assert.equal(skyThemeToggle.getAttribute("aria-pressed"), "true");
   assert.equal(scene.classList.contains("is-sun-night"), true);
-  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickMoon();
+  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickSkyCharacter();
+  assert.equal(moonFairyField.hidden, false, "five moon pokes should launch pursuit");
+  scrollTo(500);
+  assert.ok(scene.getBoundingClientRect().bottom > 0, "the top container should still be onscreen");
+  assert.equal(moonFairyField.hidden, true, "pursuit should stop when visible sky scrolls away");
+  assert.equal(scene.classList.contains("is-firefly-cursor"), false);
+  scrollTo(0);
+  scheduler.runFrame();
+
+  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickSkyCharacter();
   assert.equal(moonFairyField.hidden, false, "five moon pokes should launch pursuit");
   assert.equal(moonFairyField.children.length, 13);
   const firstFairy = moonFairyField.children[0];
-  clickMoon();
+  clickSkyCharacter();
   assert.equal(
     moonFairyField.children[0],
     firstFairy,
@@ -673,22 +918,24 @@ const run = async () => {
   );
   assert.equal(moonFirefly.hidden, false);
   assert.equal(moonFairyField.classList.contains("is-companions"), true);
-  scene.dispatch("pointerleave");
+  scrollTo(500);
   assert.equal(
     scene.classList.contains("is-firefly-cursor"),
     false,
-    "leaving should restore the cursor"
+    "scrolling companions out of the visible sky should restore the cursor"
   );
   assert.equal(moonFairyField.hidden, true);
   assert.equal(moonFairyField.children.length, 0);
+  scrollTo(0);
+  scheduler.runFrame();
 
-  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickMoon();
+  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickSkyCharacter();
   assert.equal(moonFairyField.children.length, 13, "fairy pursuit should replay after reset");
   skyThemeToggle.dispatch("click");
   assert.equal(skyThemeToggle.getAttribute("aria-pressed"), "false");
   assert.equal(moonFairyField.hidden, true, "day switching should cancel pursuit");
   skyThemeToggle.dispatch("click");
-  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickMoon();
+  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickSkyCharacter();
   document.hidden = true;
   document.dispatch("visibilitychange");
   assert.equal(moonFairyField.hidden, true, "tab hiding should cancel pursuit");
@@ -696,8 +943,15 @@ const run = async () => {
   document.hidden = false;
   document.dispatch("visibilitychange");
 
-  const reduceMotion = mediaQueries.get("(prefers-reduced-motion: reduce)");
   reduceMotion.setMatches(true);
+  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) {
+    sunCharacter.dispatch("keydown", { key: "Enter", repeat: false });
+  }
+  assert.equal(moonFairyField.classList.contains("is-static"), true);
+  scrollTo(810);
+  assert.equal(moonFairyField.hidden, true, "static fairies should stop with the visible sky");
+  assert.equal(moonFairyField.children.length, 0);
+  scrollTo(0);
   helloRoom.dispatch("focus");
   assert.equal(helloRoom.classList.contains("is-active"), true);
   profileLift.dispatch("click");

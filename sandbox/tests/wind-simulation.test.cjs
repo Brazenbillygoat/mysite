@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const {
   createWindSimulation,
   resetWindSimulation,
+  resizeWindGlyphs,
   resizeWindSimulation,
   stepWindSimulation,
 } = require("../src/wind.js");
@@ -82,6 +83,32 @@ assert.ok(
   boundaryState.glyphs.every((glyph) => glyph.y >= 48 && glyph.y <= 150),
   "resized glyphs should stay inside the smaller sky"
 );
+
+const phraseCenter = (state) => {
+  const first = state.glyphs[0];
+  const last = state.glyphs.at(-1);
+  return (first.x - first.width / 2 + last.x + last.width / 2) / 2;
+};
+const centerBeforeGlyphResize = phraseCenter(boundaryState);
+resizeWindGlyphs(boundaryState, Array(widths.length).fill(18));
+assert.ok(
+  boundaryState.glyphs.every((glyph) => glyph.width === 18),
+  "responsive glyph widths should update collision and spacing metrics"
+);
+assert.ok(
+  Math.abs(phraseCenter(boundaryState) - centerBeforeGlyphResize) < 0.001,
+  "responsive glyph widths should keep the phrase centered"
+);
+runSteps(boundaryState, 120, {
+  baseline: 105,
+  drift: 110,
+  bounds: { top: 48, right: 310, bottom: 150, left: 0 },
+});
+const resizedGlyphGaps = boundaryState.glyphs
+  .slice(1)
+  .map((glyph, index) => glyph.x - boundaryState.glyphs[index].x);
+assert.ok(Math.min(...resizedGlyphGaps) > 16, "wider glyphs should recover without overlap");
+assert.ok(Math.max(...resizedGlyphGaps) < 25, "wider glyphs should avoid excessive spacing");
 
 resetWindSimulation(boundaryState, 105);
 assert.ok(boundaryState.glyphs[0].x < 0, "reset should restart beyond the left sky edge");
@@ -195,6 +222,131 @@ const recoveredGaps = longRunState.glyphs
 assert.ok(longRunState.encounters > 0, "the full ridge should catch the phrase");
 assert.ok(longRunState.encounters < 100, "ridge catches should stay bounded rather than pile up");
 assert.ok(maximumDeflection > 20, "ridge catches should visibly deflect glyphs");
-assert.ok(completedAt !== null && completedAt < 12, "the phrase should clear the ridge and exit");
+assert.ok(completedAt !== null && completedAt < 14, "the phrase should clear the ridge and exit");
 assert.ok(Math.min(...recoveredGaps) > 8, "the phrase should recover legible spacing");
 assert.ok(Math.max(...recoveredGaps) < 18, "the phrase should recover without stretching apart");
+
+const runMeasuredRidgeFixture = (width, viewportHeight) => {
+  const mountainWidth = 0.98 * width;
+  const mountainHeight = (mountainWidth * 357) / 598;
+  const sceneHeight = Math.round(310 + mountainHeight);
+  const scrollOffset = 0.4 * sceneHeight;
+  const baseline = scrollOffset + 0.36 * viewportHeight;
+  const drift = Math.min(width * 0.14, 210);
+  const points = ridgeShape.map(([xProgress, yProgress]) => ({
+    x: 0.01 * width + xProgress * mountainWidth,
+    y: sceneHeight - mountainHeight + yProgress * mountainHeight,
+  }));
+  const obstacles = points.slice(1).map((point, index) => ({
+    type: "segment",
+    x1: points[index].x,
+    y1: points[index].y,
+    x2: point.x,
+    y2: point.y,
+    oneSided: "above",
+    clearance: 3,
+    snag: index + 1 > 17 ? 0.7 : 0.42,
+    curl: index + 1 > 17 ? 36 : 24,
+  }));
+  const bounds = {
+    left: 0,
+    top: scrollOffset + 10,
+    right: width,
+    bottom: sceneHeight - 0.82 * 360 - 18,
+  };
+  const state = createWindSimulation({
+    glyphWidths: Array(21).fill(10),
+    width,
+    height: sceneHeight,
+    baseline,
+    drift,
+  });
+  let completedAt = null;
+  let maximumDeflection = 0;
+  let maximumGap = 0;
+
+  for (let frame = 0; frame < 60 * 60; frame += 1) {
+    stepWindSimulation(state, {
+      elapsed: 1 / 60,
+      baseline,
+      drift,
+      obstacles,
+      bounds,
+    });
+    maximumDeflection = Math.max(
+      maximumDeflection,
+      ...state.glyphs.map((glyph) => Math.abs(glyph.y - baseline))
+    );
+    maximumGap = Math.max(
+      maximumGap,
+      ...state.glyphs.slice(1).map((glyph, index) => glyph.x - state.glyphs[index].x)
+    );
+    if (state.completed) {
+      completedAt = frame / 60;
+      break;
+    }
+  }
+
+  assert.ok(state.encounters > 0, `${width}px ridge should still produce physical catches`);
+  assert.ok(state.encounters < 1000, `${width}px ridge encounters should remain bounded`);
+  assert.ok(maximumDeflection > 20, `${width}px ridge catches should visibly deflect glyphs`);
+  assert.ok(state.recoveryEvents > 0, `${width}px ridge should exercise trapped-phrase recovery`);
+  assert.ok(completedAt !== null && completedAt < 20, `${width}px phrase should reliably move on`);
+  assert.ok(maximumGap < 40, `${width}px phrase should never develop runaway separation`);
+
+  runSteps(state, 180, { baseline, drift, obstacles: [], bounds });
+  const gaps = state.glyphs.slice(1).map((glyph, index) => glyph.x - state.glyphs[index].x);
+  assert.ok(Math.min(...gaps) > 8.5, `${width}px phrase should recover readable order`);
+  assert.ok(Math.max(...gaps) < 18, `${width}px phrase should recover compact spacing`);
+};
+
+runMeasuredRidgeFixture(1920, 1080);
+runMeasuredRidgeFixture(1366, 768);
+
+const largeMoonState = createWindSimulation({
+  glyphWidths: Array(21).fill(10),
+  width: 1200,
+  height: 800,
+  baseline: 280,
+  drift: 168,
+});
+const largeMoon = {
+  type: "circle",
+  x: 425,
+  y: 280,
+  radius: 110,
+  snag: 0.36,
+  curl: 28,
+};
+let largeMoonCompletedAt = null;
+let largeMoonDeflection = 0;
+let largeMoonSpan = 0;
+for (let frame = 0; frame < 30 * 60; frame += 1) {
+  stepWindSimulation(largeMoonState, {
+    elapsed: 1 / 60,
+    baseline: 280,
+    drift: 168,
+    obstacles: [largeMoon],
+    bounds: { left: 0, top: 58, right: 1200, bottom: 782 },
+  });
+  largeMoonDeflection = Math.max(
+    largeMoonDeflection,
+    ...largeMoonState.glyphs.map((glyph) => Math.abs(glyph.y - 280))
+  );
+  largeMoonSpan = Math.max(
+    largeMoonSpan,
+    largeMoonState.glyphs.at(-1).x - largeMoonState.glyphs[0].x
+  );
+  if (largeMoonState.completed) {
+    largeMoonCompletedAt = frame / 60;
+    break;
+  }
+}
+assert.ok(largeMoonState.encounters > 0, "a large moon should still catch the phrase");
+assert.ok(largeMoonDeflection > 20, "a large moon should visibly curl the phrase");
+assert.ok(largeMoonState.recoveryEvents > 0, "a large moon should exercise recovery");
+assert.ok(
+  largeMoonCompletedAt !== null && largeMoonCompletedAt < 18,
+  "the whole phrase should clear a large moon"
+);
+assert.ok(largeMoonSpan < 400, "a large moon should not leave individual letters behind");

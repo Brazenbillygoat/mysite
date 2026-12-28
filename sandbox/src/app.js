@@ -136,6 +136,7 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const compactMountainViewport = window.matchMedia("(max-width: 1000px)");
 
 let parallaxTicking = false;
+let refreshSkiWindGeometry = null;
 
 const profileCartTargets = {
   hello: {
@@ -706,10 +707,6 @@ const renderSkyMode = () => {
   if (skyThemeToggle) {
     skyThemeToggle.textContent = isNight ? "Daybreak" : "Nightfall";
     skyThemeToggle.setAttribute("aria-pressed", String(isNight));
-    skyThemeToggle.setAttribute(
-      "aria-label",
-      isNight ? "Switch Sandbox to daylight" : "Switch Sandbox to night"
-    );
   }
 
   if (!sunCharacter) return;
@@ -842,16 +839,17 @@ const announceSun = (message) => {
   sunStatus.textContent = message;
 };
 
-const clearSunVolley = () => {
+const clearSunVolley = ({ resetProgress = false } = {}) => {
+  const hadActiveVolley = Boolean(sunVolley || journeyState.sun.volleyActive);
   if (sunVolley) {
     window.cancelAnimationFrame(sunVolley.frame);
     sunVolley.shots.forEach(({ element }) => element.remove());
     sunVolley = null;
   }
-  journey.cancelSunVolley(journeyState);
+  if (hadActiveVolley || resetProgress) journey.cancelSunVolley(journeyState);
   if (sunAimMarker) sunAimMarker.hidden = true;
   sunCharacter?.classList.remove("is-angry", "is-firing");
-  sunCharacter?.removeAttribute("data-pokes");
+  if (hadActiveVolley || resetProgress) sunCharacter?.removeAttribute("data-pokes");
 };
 
 const clearSunToast = () => {
@@ -1025,6 +1023,60 @@ const setMoonFireflyPosition = (point) => {
 
 const getMoonCenterInScene = () => getMoonScenePoint(sunCenter());
 
+const getForestCanopyLayers = () =>
+  [
+    {
+      element: forestBack,
+      canopy: 0.5,
+      positions: [0.14, 0.46, 0.78],
+      snag: 0.46,
+      radiusScale: 0.018,
+    },
+    {
+      element: forestMid,
+      canopy: 0.32,
+      positions: [0.08, 0.34, 0.62, 0.88],
+      snag: 0.62,
+      radiusScale: 0.022,
+    },
+    {
+      element: forestFront,
+      canopy: 0.1,
+      positions: [0.18, 0.5, 0.74, 0.94],
+      snag: 0.78,
+      radiusScale: 0.026,
+    },
+  ]
+    .map((layer) => ({ ...layer, bounds: layer.element?.getBoundingClientRect() }))
+    .filter(({ bounds }) => bounds?.width > 0 && bounds.height > 0);
+
+const getVisibleMountainSky = () => {
+  const scene = parallaxScene.getBoundingClientRect();
+  const forest = forestLine?.getBoundingClientRect();
+  const canopyLayers = getForestCanopyLayers();
+  const canopyEdge = canopyLayers.length
+    ? Math.min(...canopyLayers.map(({ bounds, canopy }) => bounds.top + bounds.height * canopy))
+    : forest
+      ? forest.top + forest.height * 0.18
+      : scene.top + scene.height * 0.82;
+  const skyBottom = Math.min(scene.bottom, canopyEdge);
+  const visibleTop = Math.max(0, scene.top);
+  const visibleBottom = Math.min(window.innerHeight, skyBottom);
+
+  return {
+    scene,
+    skyBottom,
+    hasSky: visibleBottom > visibleTop,
+  };
+};
+
+const cancelMoonFairiesOutsideSky = () => {
+  if (journeyState.fairies.mode === "idle") return;
+  const visibleSky = getVisibleMountainSky();
+  moonFairySceneBounds = visibleSky.scene;
+  if (!visibleSky.hasSky) cancelMoonFairies();
+};
+
 const createMoonFairies = () => {
   if (!moonFairyField) return;
   moonFairySceneBounds = parallaxScene.getBoundingClientRect();
@@ -1117,6 +1169,13 @@ const tickMoonFairies = (now) => {
     return;
   }
 
+  const visibleSky = getVisibleMountainSky();
+  if (!visibleSky.hasSky) {
+    cancelMoonFairies();
+    return;
+  }
+  moonFairySceneBounds = visibleSky.scene;
+
   const elapsed = now - moonFairyStartedAt;
   if (mode === "pursuit" && elapsed >= moonFairyPursuitMs) {
     cancelMoonFairies({ announce: true });
@@ -1131,13 +1190,10 @@ const tickMoonFairies = (now) => {
   moonFairyLastTime = now;
   const scenePoint = moonFairyPointer ? getMoonScenePoint(moonFairyPointer) : null;
   const moon = getMoonCenterInScene();
-  const forestBounds = forestLine?.getBoundingClientRect();
-  const skyBottom = forestBounds
-    ? Math.min(
-        moonFairySceneBounds.height - 16,
-        forestBounds.top - moonFairySceneBounds.top + forestBounds.height * 0.18
-      )
-    : moonFairySceneBounds.height * 0.82;
+  const skyBottom = Math.min(
+    moonFairySceneBounds.height - 16,
+    visibleSky.skyBottom - moonFairySceneBounds.top
+  );
   if (skyBottom <= 72) {
     cancelMoonFairies();
     return;
@@ -1574,6 +1630,7 @@ const startSkiWind = (phrase) => {
   let glyphs = [];
   let metrics = null;
   let metricsDirty = true;
+  let glyphMetricsDirty = true;
   let sceneVisible = true;
 
   const toLayerCircle = (element, layerBounds, scale = 0.4, snag = 0.32) => {
@@ -1617,11 +1674,18 @@ const startSkiWind = (phrase) => {
       height: sceneHeight,
     };
     const forestBounds = forestLine?.getBoundingClientRect();
+    const forestCanopies = getForestCanopyLayers();
     const visibleTop = Math.max(0, -sceneBounds.top);
     const visibleBottom = Math.min(sceneHeight, visibleTop + window.innerHeight);
-    const skyEnd = forestBounds
-      ? forestBounds.top - layerBounds.top + forestBounds.height * 0.18
-      : sceneHeight * 0.82;
+    const skyEnd = forestCanopies.length
+      ? Math.min(
+          ...forestCanopies.map(
+            ({ bounds, canopy }) => bounds.top - layerBounds.top + bounds.height * canopy
+          )
+        )
+      : forestBounds
+        ? forestBounds.top - layerBounds.top + forestBounds.height * 0.18
+        : sceneHeight * 0.82;
     const openSkyBottom = Math.max(96, Math.min(skyEnd - 18, visibleBottom - 18));
     const baseline = Math.max(
       78,
@@ -1655,7 +1719,23 @@ const startSkiWind = (phrase) => {
     addCloudObstacles(obstacles, topCloud, layerBounds);
     addCloudObstacles(obstacles, bottomCloud, layerBounds);
 
-    if (forestBounds?.width && forestBounds.height) {
+    if (forestCanopies.length) {
+      forestCanopies.forEach(({ bounds, canopy, positions, snag, radiusScale }, layerIndex) => {
+        positions.forEach((progress, index) => {
+          obstacles.push({
+            type: "circle",
+            x: bounds.left - layerBounds.left + bounds.width * progress,
+            y:
+              bounds.top -
+              layerBounds.top +
+              bounds.height * (canopy + 0.025 + ((index + layerIndex) % 3) * 0.035),
+            radius: Math.max(14, Math.min(44, bounds.width * radiusScale)),
+            snag,
+            curl: 30 + layerIndex * 3,
+          });
+        });
+      });
+    } else if (forestBounds?.width && forestBounds.height) {
       [0.08, 0.2, 0.34, 0.48, 0.62, 0.76, 0.9].forEach((progress, index) => {
         obstacles.push({
           type: "circle",
@@ -1699,6 +1779,14 @@ const startSkiWind = (phrase) => {
     }
   };
 
+  const measureGlyphWidths = () => {
+    if (!simulation || !glyphMetricsDirty) return;
+    const widths = glyphs.map((element) => element.getBoundingClientRect().width);
+    if (widths.some((width) => width <= 0)) return;
+    window.SandboxWind.resizeWindGlyphs(simulation, widths);
+    glyphMetricsDirty = false;
+  };
+
   const draw = () => {
     if (!simulation || !metrics) return;
     simulation.glyphs.forEach((glyph, index) => {
@@ -1710,10 +1798,9 @@ const startSkiWind = (phrase) => {
           ? Math.atan2(glyph.y - previousGlyph.y, glyph.x - previousGlyph.x)
           : 0;
       const fadeDelay = index / Math.max(1, simulation.glyphs.length - 1);
-      const opacity = Math.min(
-        1,
-        Math.max(0, 1 - metrics.exitProgress * (1.18 - fadeDelay * 0.18))
-      );
+      const opacity =
+        Math.min(1, Math.max(0, 1 - metrics.exitProgress * (1.18 - fadeDelay * 0.18))) *
+        (glyph.escapeRemaining > 0 ? 0.42 : 1);
       glyphs[index].style.opacity = opacity.toFixed(3);
       glyphs[index].style.transform =
         `translate3d(${glyph.x - glyph.width / 2}px, ${glyph.y}px, 0) rotate(${angle}rad)`;
@@ -1722,6 +1809,11 @@ const startSkiWind = (phrase) => {
 
   const advance = (now) => {
     frame = null;
+    if (parallaxTicking) {
+      lastTime = null;
+      frame = window.requestAnimationFrame(advance);
+      return;
+    }
     if (metricsDirty || !metrics) measure();
     const moving =
       !paused && !reduceMotion.matches && !document.hidden && sceneVisible && metrics?.hasSky;
@@ -1730,6 +1822,7 @@ const startSkiWind = (phrase) => {
       lastTime = null;
       return;
     }
+    measureGlyphWidths();
 
     const elapsed = lastTime === null ? 0 : Math.min((now - lastTime) / 1000, 0.06);
     lastTime = now;
@@ -1784,6 +1877,7 @@ const startSkiWind = (phrase) => {
       height: metrics.height,
       baseline: metrics.baseline,
     });
+    glyphMetricsDirty = false;
     draw();
   };
 
@@ -1791,7 +1885,7 @@ const startSkiWind = (phrase) => {
     const moving = !paused && !reduceMotion.matches;
     skiWindToggle.hidden = reduceMotion.matches;
     skiWindToggle.textContent = moving ? "Pause wind" : "Resume wind";
-    skiWindToggle.setAttribute("aria-pressed", String(paused));
+    skiWindToggle.setAttribute("aria-pressed", String(moving));
     if (moving) {
       metricsDirty = true;
       ensureRunning();
@@ -1806,16 +1900,21 @@ const startSkiWind = (phrase) => {
     sync();
   });
   reduceMotion.addEventListener("change", sync);
+  refreshSkiWindGeometry = ({ glyphsChanged = false } = {}) => {
+    metricsDirty = true;
+    if (glyphsChanged) glyphMetricsDirty = true;
+    ensureRunning();
+  };
   window.addEventListener(
     "scroll",
     () => {
-      metricsDirty = true;
       ensureRunning();
     },
     { passive: true }
   );
   window.addEventListener("resize", () => {
     metricsDirty = true;
+    glyphMetricsDirty = true;
     ensureRunning();
   });
   document.addEventListener("visibilitychange", () => {
@@ -2319,6 +2418,8 @@ const updateParallaxLayers = () => {
   }
 
   updateSunPupils();
+  refreshSkiWindGeometry?.();
+  cancelMoonFairiesOutsideSky();
 
   parallaxTicking = false;
 };
@@ -2385,20 +2486,7 @@ if (parallaxScene && parallaxLayers.length) {
       cancelMoonFairies();
     });
     window.addEventListener("scroll", clearSunVolley, { passive: true });
-    window.addEventListener(
-      "scroll",
-      () => {
-        if (journeyState.fairies.mode === "idle") return;
-        moonFairySceneBounds = parallaxScene.getBoundingClientRect();
-        if (
-          moonFairySceneBounds.bottom < 72 ||
-          moonFairySceneBounds.top > window.innerHeight - 72
-        ) {
-          cancelMoonFairies();
-        }
-      },
-      { passive: true }
-    );
+    window.addEventListener("scroll", cancelMoonFairiesOutsideSky, { passive: true });
     window.addEventListener("resize", () => {
       clearSunVolley();
       cancelMoonFairies();
