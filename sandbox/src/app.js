@@ -2536,7 +2536,7 @@ if (parallaxScene && parallaxLayers.length) {
     parallaxScene.addEventListener("pointermove", trackSunPointer);
     parallaxScene.addEventListener("pointerleave", () => {
       clearSunVolley();
-      cancelMoonFairies({ announce: true });
+      if (journeyState.fairies.mode !== "idle") cancelMoonFairies({ announce: true });
       if (parallaxScene.classList.contains("is-sun-toasted")) sunToast.hidden = true;
     });
     document.addEventListener("visibilitychange", () => {

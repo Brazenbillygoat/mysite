@@ -1002,6 +1002,17 @@ const run = async () => {
     sunStatus.textContent,
     "You slipped away. The moon fairies paint an aurora before drifting home."
   );
+  const rewardingFairyCount = moonFairyField.children.length;
+  const rewardingFairy = moonFairyField.children[0];
+  scene.dispatch("pointerleave");
+  assert.equal(moonAurora.hidden, false, "pointer departure should preserve an earned aurora");
+  assert.equal(
+    moonFairyField.classList.contains("is-aurora-departure"),
+    true,
+    "pointer departure should preserve the earned fairy departure"
+  );
+  assert.equal(moonFairyField.children.length, rewardingFairyCount);
+  assert.equal(moonFairyField.children[0], rewardingFairy);
   for (let frame = 0; frame < 240; frame += 1) scheduler.runFrame();
   assert.equal(moonAurora.hidden, true, "the aurora should clean itself up");
   assert.equal(moonFairyField.hidden, true, "rewarding fairies should finish their departure");
