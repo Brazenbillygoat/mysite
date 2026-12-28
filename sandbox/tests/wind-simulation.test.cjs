@@ -321,7 +321,15 @@ const largeMoon = {
 let largeMoonCompletedAt = null;
 let largeMoonDeflection = 0;
 let largeMoonSpan = 0;
+let previousLargeMoonMean =
+  largeMoonState.glyphs.reduce((total, glyph) => total + glyph.x, 0) / largeMoonState.glyphs.length;
+let minimumLargeMoonMeanStep = Infinity;
+let maximumLargeMoonMeanStep = -Infinity;
+let maximumLargeMoonGlyphStep = 0;
+let maximumEscapingGlyphs = 0;
+let largeMoonOrderInversions = 0;
 for (let frame = 0; frame < 30 * 60; frame += 1) {
+  const previousGlyphXs = largeMoonState.glyphs.map((glyph) => glyph.x);
   stepWindSimulation(largeMoonState, {
     elapsed: 1 / 60,
     baseline: 280,
@@ -337,6 +345,27 @@ for (let frame = 0; frame < 30 * 60; frame += 1) {
     largeMoonSpan,
     largeMoonState.glyphs.at(-1).x - largeMoonState.glyphs[0].x
   );
+  const mean =
+    largeMoonState.glyphs.reduce((total, glyph) => total + glyph.x, 0) /
+    largeMoonState.glyphs.length;
+  minimumLargeMoonMeanStep = Math.min(minimumLargeMoonMeanStep, mean - previousLargeMoonMean);
+  maximumLargeMoonMeanStep = Math.max(maximumLargeMoonMeanStep, mean - previousLargeMoonMean);
+  previousLargeMoonMean = mean;
+  maximumLargeMoonGlyphStep = Math.max(
+    maximumLargeMoonGlyphStep,
+    ...largeMoonState.glyphs.map((glyph, index) => Math.abs(glyph.x - previousGlyphXs[index]))
+  );
+  maximumEscapingGlyphs = Math.max(
+    maximumEscapingGlyphs,
+    largeMoonState.glyphs.filter((glyph) => glyph.escapeRemaining > 0).length
+  );
+  if (
+    largeMoonState.glyphs.some(
+      (glyph, index, glyphs) => index > 0 && glyph.x <= glyphs[index - 1].x
+    )
+  ) {
+    largeMoonOrderInversions += 1;
+  }
   if (largeMoonState.completed) {
     largeMoonCompletedAt = frame / 60;
     break;
@@ -345,6 +374,17 @@ for (let frame = 0; frame < 30 * 60; frame += 1) {
 assert.ok(largeMoonState.encounters > 0, "a large moon should still catch the phrase");
 assert.ok(largeMoonDeflection > 20, "a large moon should visibly curl the phrase");
 assert.ok(largeMoonState.recoveryEvents > 0, "a large moon should exercise recovery");
+assert.ok(
+  minimumLargeMoonMeanStep > 0,
+  "the phrase should keep moving forward through a large moon"
+);
+assert.ok(maximumLargeMoonMeanStep < 6, "large-moon contact should not teleport the phrase");
+assert.ok(maximumLargeMoonGlyphStep < 7, "individual contact corrections should stay local");
+assert.equal(largeMoonOrderInversions, 0, "large-moon contact should preserve reading order");
+assert.ok(
+  maximumEscapingGlyphs < largeMoonState.glyphs.length,
+  "large-moon recovery should stay individual rather than release the whole phrase"
+);
 assert.ok(
   largeMoonCompletedAt !== null && largeMoonCompletedAt < 18,
   "the whole phrase should clear a large moon"

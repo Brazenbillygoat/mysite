@@ -38,6 +38,7 @@ const sunToast = document.querySelector(".sun-toast");
 const sunStatus = document.querySelector(".sun-status");
 const skyThemeToggle = document.querySelector(".sky-theme-toggle");
 const moonFairyField = document.querySelector(".moon-fairy-field");
+const moonAurora = document.querySelector(".moon-aurora");
 const moonFirefly = document.querySelector(".moon-firefly");
 const aquiferDetails = [...document.querySelectorAll(".aquifer-details")];
 const finalSkierRest = document.querySelector(".final-skier-rest");
@@ -119,7 +120,7 @@ let sunAwakened = false;
 let sunVolley = null;
 let sunToastTimer = null;
 let latestMousePosition = null;
-let moonAngryTimer = null;
+let moonAuroraTimer = null;
 let moonFairyTimer = null;
 let moonFairyFrame = null;
 let moonFairyStartedAt = 0;
@@ -136,6 +137,8 @@ const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 const compactMountainViewport = window.matchMedia("(max-width: 1000px)");
 
 let parallaxTicking = false;
+let parallaxFrame = null;
+let consumePendingParallax = null;
 let refreshSkiWindGeometry = null;
 
 const profileCartTargets = {
@@ -1083,7 +1086,10 @@ const createMoonFairies = () => {
   const moon = getMoonCenterInScene();
   const elements = Array.from({ length: moonFairyCount }, () => {
     const element = document.createElement("span");
+    const trail = document.createElement("span");
     element.className = "moon-fairy";
+    trail.className = "moon-fairy-trail";
+    element.append(trail);
     return element;
   });
   moonFairyField.replaceChildren(...elements);
@@ -1101,20 +1107,38 @@ const createMoonFairies = () => {
       radius,
     };
   });
+  moonFairies.forEach((fairy, index) => {
+    fairy.element.style.setProperty("--fairy-hue", `${168 + (index % 5) * 24}`);
+  });
+};
+
+const clearMoonAurora = () => {
+  if (moonAuroraTimer !== null) window.clearTimeout(moonAuroraTimer);
+  moonAuroraTimer = null;
+  if (!moonAurora) return;
+  moonAurora.hidden = true;
+  moonAurora.classList.remove("is-visible");
+};
+
+const showMoonAurora = () => {
+  if (!moonAurora) return;
+  clearMoonAurora();
+  moonAurora.hidden = false;
+  moonAurora.classList.add("is-visible");
+  moonAuroraTimer = window.setTimeout(clearMoonAurora, 3600);
 };
 
 const clearMoonFairyTimers = () => {
   if (moonFairyFrame !== null) window.cancelAnimationFrame(moonFairyFrame);
   if (moonFairyTimer !== null) window.clearTimeout(moonFairyTimer);
-  if (moonAngryTimer !== null) window.clearTimeout(moonAngryTimer);
   moonFairyFrame = null;
   moonFairyTimer = null;
-  moonAngryTimer = null;
 };
 
 const cancelMoonFairies = ({ announce = false } = {}) => {
   const hadFairies = journeyState.fairies.mode !== "idle";
   clearMoonFairyTimers();
+  clearMoonAurora();
   journey.resetFairies(journeyState);
   moonFairyLastTime = null;
   moonFairyPointer = null;
@@ -1123,7 +1147,7 @@ const cancelMoonFairies = ({ announce = false } = {}) => {
   moonFairyField?.replaceChildren();
   if (moonFairyField) {
     moonFairyField.hidden = true;
-    moonFairyField.classList.remove("is-static", "is-companions");
+    moonFairyField.classList.remove("is-static", "is-companions", "is-aurora-departure");
   }
   if (moonFirefly) moonFirefly.hidden = true;
   parallaxScene.classList.remove("is-firefly-cursor");
@@ -1151,12 +1175,40 @@ const renderStaticMoonFairies = () => {
   moonFairyTimer = window.setTimeout(() => cancelMoonFairies({ announce: true }), 4200);
 };
 
+const completeMoonFairyAvoidance = () => {
+  clearMoonFairyTimers();
+  journey.resetFairies(journeyState);
+  moonFairyLastTime = null;
+  moonFairyPointer = null;
+  if (moonFirefly) moonFirefly.hidden = true;
+  parallaxScene.classList.remove("is-firefly-cursor");
+  sunCharacter?.classList.remove("is-moon-awakened", "is-moon-angry");
+  sunCharacter?.removeAttribute("data-moon-pokes");
+  if (moonFairyField) {
+    moonFairyField.classList.remove("is-static", "is-companions");
+    moonFairyField.classList.add("is-aurora-departure");
+  }
+  showMoonAurora();
+  announceSun("You slipped away. The moon fairies paint an aurora before drifting home.");
+  moonFairyTimer = window.setTimeout(() => {
+    moonFairyTimer = null;
+    moonFairies = [];
+    moonFairySceneBounds = null;
+    moonFairyField?.replaceChildren();
+    if (moonFairyField) {
+      moonFairyField.hidden = true;
+      moonFairyField.classList.remove("is-aurora-departure");
+    }
+  }, 900);
+};
+
 const captureMoonFairies = (point, now) => {
   if (!journey.captureFairies(journeyState)) return;
   moonFairyStartedAt = now;
   moonFairyField?.classList.add("is-companions");
   if (moonFirefly) moonFirefly.hidden = false;
   parallaxScene.classList.add("is-firefly-cursor");
+  sunCharacter?.classList.remove("is-moon-angry");
   setMoonFireflyPosition(point);
   announceSun("The cursor is a firefly. The moon fairies are following.");
 };
@@ -1178,7 +1230,7 @@ const tickMoonFairies = (now) => {
 
   const elapsed = now - moonFairyStartedAt;
   if (mode === "pursuit" && elapsed >= moonFairyPursuitMs) {
-    cancelMoonFairies({ announce: true });
+    completeMoonFairyAvoidance();
     return;
   }
   if (mode === "companions" && elapsed >= moonFairyCompanionMs) {
@@ -1199,7 +1251,7 @@ const tickMoonFairies = (now) => {
     return;
   }
   let captured = false;
-  const pursuitProgress = Math.min(Math.max((elapsed - 1100) / 5600, 0), 1);
+  const pursuitProgress = Math.min(Math.max((elapsed - 900) / (moonFairyPursuitMs - 1400), 0), 1);
   const pursuitEase = pursuitProgress * pursuitProgress * (3 - 2 * pursuitProgress);
 
   if (mode === "companions" && scenePoint) setMoonFireflyPosition(scenePoint);
@@ -1213,7 +1265,7 @@ const tickMoonFairies = (now) => {
     let target = wander;
 
     if (scenePoint && mode === "pursuit") {
-      const home = Math.min(1, 0.08 + pursuitEase * 0.92 + (index % 4) * 0.012);
+      const home = Math.min(1, 0.04 + pursuitEase * 0.94 + (index % 4) * 0.01);
       target = {
         x: lerp(wander.x, scenePoint.x, home),
         y: lerp(wander.y, scenePoint.y, home),
@@ -1226,14 +1278,14 @@ const tickMoonFairies = (now) => {
       };
     }
 
-    const pull = mode === "companions" ? 5.2 : 2.1 + pursuitEase * 3.4;
+    const pull = mode === "companions" ? 5.2 : 1.45 + pursuitEase * 8.2;
     fairy.vx += (target.x - fairy.x) * delta * pull;
     fairy.vy += (target.y - fairy.y) * delta * pull;
     const damping = Math.pow(0.86, delta * 60);
     fairy.vx *= damping;
     fairy.vy *= damping;
     const speed = Math.hypot(fairy.vx, fairy.vy);
-    const maxSpeed = mode === "companions" ? 105 : 72 + (index % 4) * 5 + pursuitEase * 64;
+    const maxSpeed = mode === "companions" ? 105 : 54 + (index % 4) * 5 + pursuitEase * 190;
     if (speed > maxSpeed) {
       fairy.vx = (fairy.vx / speed) * maxSpeed;
       fairy.vy = (fairy.vy / speed) * maxSpeed;
@@ -1241,13 +1293,17 @@ const tickMoonFairies = (now) => {
     fairy.x = Math.min(Math.max(fairy.x + fairy.vx * delta, 10), moonFairySceneBounds.width - 10);
     fairy.y = Math.min(Math.max(fairy.y + fairy.vy * delta, 64), skyBottom - 8);
     const angle = Math.atan2(fairy.vy, fairy.vx);
+    fairy.element.style.setProperty(
+      "--trail-opacity",
+      mode === "companions" ? "0.36" : (0.12 + pursuitEase * 0.58).toFixed(3)
+    );
     fairy.element.style.transform = `translate3d(${fairy.x}px, ${fairy.y}px, 0) rotate(${angle}rad)`;
 
     if (
       mode === "pursuit" &&
       scenePoint &&
       elapsed > 700 &&
-      Math.hypot(fairy.x - scenePoint.x, fairy.y - scenePoint.y) < 12
+      Math.hypot(fairy.x - scenePoint.x, fairy.y - scenePoint.y) < 14
     ) {
       captured = true;
     }
@@ -1259,6 +1315,9 @@ const tickMoonFairies = (now) => {
 
 const launchMoonFairies = (pointer, staticPayoff) => {
   if (!moonFairyField) return;
+  clearMoonFairyTimers();
+  clearMoonAurora();
+  moonFairyField.classList.remove("is-aurora-departure");
   if (staticPayoff) {
     renderStaticMoonFairies();
     return;
@@ -1286,10 +1345,6 @@ const pokeMoon = (pointer) => {
   if (result.action === "poke") return;
 
   sunCharacter.classList.add("is-moon-angry");
-  moonAngryTimer = window.setTimeout(() => {
-    moonAngryTimer = null;
-    sunCharacter.classList.remove("is-moon-angry");
-  }, 620);
   launchMoonFairies(pointer, staticPayoff);
 };
 
@@ -1798,9 +1853,10 @@ const startSkiWind = (phrase) => {
           ? Math.atan2(glyph.y - previousGlyph.y, glyph.x - previousGlyph.x)
           : 0;
       const fadeDelay = index / Math.max(1, simulation.glyphs.length - 1);
-      const opacity =
-        Math.min(1, Math.max(0, 1 - metrics.exitProgress * (1.18 - fadeDelay * 0.18))) *
-        (glyph.escapeRemaining > 0 ? 0.42 : 1);
+      const opacity = Math.min(
+        1,
+        Math.max(0, 1 - metrics.exitProgress * (1.18 - fadeDelay * 0.18))
+      );
       glyphs[index].style.opacity = opacity.toFixed(3);
       glyphs[index].style.transform =
         `translate3d(${glyph.x - glyph.width / 2}px, ${glyph.y}px, 0) rotate(${angle}rad)`;
@@ -1808,12 +1864,8 @@ const startSkiWind = (phrase) => {
   };
 
   const advance = (now) => {
+    if (parallaxTicking) consumePendingParallax?.();
     frame = null;
-    if (parallaxTicking) {
-      lastTime = null;
-      frame = window.requestAnimationFrame(advance);
-      return;
-    }
     if (metricsDirty || !metrics) measure();
     const moving =
       !paused && !reduceMotion.matches && !document.hidden && sceneVisible && metrics?.hasSky;
@@ -2115,6 +2167,7 @@ const launchSkierRun = (routeId = "easyMountainRoute") => {
   // The skier takes priority over the toy and the previous crash reaction.
   clearSunVolley();
   clearSunToast();
+  cancelMoonFairies();
   if (sunCharacter) sunCharacter.classList.remove("is-oof");
 
   // Light up the active path
@@ -2424,6 +2477,19 @@ const updateParallaxLayers = () => {
   parallaxTicking = false;
 };
 
+const runParallaxUpdate = () => {
+  parallaxFrame = null;
+  if (!parallaxTicking) return;
+  updateParallaxLayers();
+};
+
+consumePendingParallax = () => {
+  if (!parallaxTicking) return;
+  if (parallaxFrame !== null) window.cancelAnimationFrame(parallaxFrame);
+  parallaxFrame = null;
+  updateParallaxLayers();
+};
+
 createForest();
 initProfileCart();
 initProfileGearTidying();
@@ -2434,7 +2500,7 @@ const requestParallaxUpdate = () => {
   if (reduceMotion.matches || parallaxTicking) return;
 
   parallaxTicking = true;
-  window.requestAnimationFrame(updateParallaxLayers);
+  parallaxFrame = window.requestAnimationFrame(runParallaxUpdate);
 };
 
 if (parallaxScene && parallaxLayers.length) {

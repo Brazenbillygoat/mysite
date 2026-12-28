@@ -501,6 +501,10 @@ const moonFairyField = createElement(".moon-fairy-field", {
   className: "moon-fairy-field",
 });
 moonFairyField.hidden = true;
+const moonAurora = createElement(".moon-aurora", {
+  className: "moon-aurora",
+});
+moonAurora.hidden = true;
 const moonFirefly = createElement(".moon-firefly", {
   className: "moon-firefly",
 });
@@ -605,6 +609,7 @@ scene.append(
   windToggle,
   skyThemeToggle,
   moonFairyField,
+  moonAurora,
   moonFirefly,
   sunCharacter,
   topCloud,
@@ -693,6 +698,20 @@ const clickSkyCharacter = () =>
     pointerType: "mouse",
     detail: 1,
   });
+const touchSkyCharacter = () =>
+  scene.dispatch("click", {
+    target: sunCharacter,
+    clientX: 200,
+    clientY: 180,
+    pointerType: "touch",
+    detail: 1,
+  });
+const translatedPoint = (element) => {
+  const match = (element.style.transform || "").match(
+    /translate3d\((-?[\d.]+)px,\s*(-?[\d.]+)px,\s*0\)/
+  );
+  return match ? { x: Number(match[1]), y: Number(match[2]) } : null;
+};
 const drainTimers = async () => {
   let idlePasses = 0;
   for (let pass = 0; pass < 40 && idlePasses < 3; pass += 1) {
@@ -718,6 +737,32 @@ const run = async () => {
   assert.equal(windToggle.getAttribute("aria-pressed"), "true");
   assert.equal(skyThemeToggle.getAttribute("aria-label"), "Night mode");
   scheduler.runFrame();
+
+  for (let frame = 0; frame < 90; frame += 1) scheduler.runFrame();
+  const windTimeBeforeContinuousScroll = observedWind.state.time;
+  const windMeanBeforeContinuousScroll =
+    observedWind.state.glyphs.reduce((total, glyph) => total + glyph.x, 0) /
+    observedWind.state.glyphs.length;
+  for (let tick = 1; tick <= 60; tick += 1) {
+    scrollTo(tick * 2);
+    assert.equal(scheduler.frames.size, 1, "continuous scroll should keep one wind loop queued");
+  }
+  const windScrollDuration = observedWind.state.time - windTimeBeforeContinuousScroll;
+  const windMeanAfterContinuousScroll =
+    observedWind.state.glyphs.reduce((total, glyph) => total + glyph.x, 0) /
+    observedWind.state.glyphs.length;
+  assert.ok(
+    windScrollDuration > 0.95 && windScrollDuration < 1.05,
+    `continuous scroll should advance wind time once per frame (${windScrollDuration})`
+  );
+  assert.ok(
+    windMeanAfterContinuousScroll - windMeanBeforeContinuousScroll > 30,
+    "visible wind should keep moving while parallax consumes scroll updates"
+  );
+  assert.ok(
+    windLayer.children.every((glyph) => glyph.style.opacity === "1.000"),
+    "obstacle recovery should not fade the whole phrase"
+  );
 
   scrollTo(120);
   scheduler.runFrame();
@@ -870,6 +915,7 @@ const run = async () => {
   assert.ok(scene.getBoundingClientRect().bottom > 0, "the top container should still be onscreen");
   assert.equal(moonFairyField.hidden, true, "pursuit should stop when visible sky scrolls away");
   assert.equal(scene.classList.contains("is-firefly-cursor"), false);
+  assert.equal(moonAurora.hidden, true, "early departure should not earn an aurora");
   scrollTo(0);
   scheduler.runFrame();
 
@@ -877,10 +923,97 @@ const run = async () => {
   assert.equal(moonFairyField.hidden, false, "five moon pokes should launch pursuit");
   assert.equal(moonFairyField.children.length, 13);
   const firstFairy = moonFairyField.children[0];
+  assert.equal(firstFairy.children[0].classList.contains("moon-fairy-trail"), true);
+  assert.equal(
+    sunCharacter.classList.contains("is-moon-angry"),
+    true,
+    "the moon should stay angry when pursuit begins"
+  );
   clickSkyCharacter();
   assert.equal(
     moonFairyField.children[0],
     firstFairy,
+    "active pursuit should ignore repeated launch"
+  );
+  windToggle.dispatch("click");
+  scheduler.runFrame();
+  assert.equal(
+    sunCharacter.classList.contains("is-moon-angry"),
+    true,
+    "pausing wind should not interrupt the moon chase"
+  );
+  windToggle.dispatch("click");
+  const dodgePoints = [
+    { x: 1080, y: 110 },
+    { x: 1080, y: 630 },
+    { x: 720, y: 630 },
+    { x: 720, y: 110 },
+  ];
+  let previousFairyPoint = null;
+  let earlyFairyDistance = 0;
+  let earlyFairyFrames = 0;
+  let lateFairyDistance = 0;
+  let lateFairyFrames = 0;
+  for (let frame = 0; frame < 760 && moonAurora.hidden; frame += 1) {
+    const target = dodgePoints[Math.floor(frame / 45) % dodgePoints.length];
+    scene.dispatch("pointermove", {
+      target: scene,
+      clientX: target.x,
+      clientY: target.y,
+      pointerType: "mouse",
+    });
+    scheduler.runFrame();
+    const point = translatedPoint(firstFairy);
+    if (point && previousFairyPoint) {
+      const distance = Math.hypot(point.x - previousFairyPoint.x, point.y - previousFairyPoint.y);
+      if (frame >= 30 && frame < 90) {
+        earlyFairyDistance += distance;
+        earlyFairyFrames += 1;
+      }
+      if (frame >= 540 && frame < 600) {
+        lateFairyDistance += distance;
+        lateFairyFrames += 1;
+      }
+    }
+    previousFairyPoint = point;
+    if (frame === 600) {
+      assert.equal(
+        sunCharacter.classList.contains("is-moon-angry"),
+        true,
+        "the moon should remain angry late in an active chase"
+      );
+    }
+  }
+  assert.ok(
+    lateFairyDistance / lateFairyFrames > (earlyFairyDistance / earlyFairyFrames) * 1.35,
+    "fairies should accelerate as they home"
+  );
+  assert.equal(moonAurora.hidden, false, "a full dodge should reveal the aurora");
+  assert.equal(moonAurora.classList.contains("is-visible"), true);
+  assert.equal(moonFairyField.classList.contains("is-aurora-departure"), true);
+  assert.equal(sunCharacter.classList.contains("is-moon-angry"), false);
+  assert.equal(
+    scene.classList.contains("is-sun-night"),
+    true,
+    "the aurora should leave night active"
+  );
+  assert.equal(scene.classList.contains("is-firefly-cursor"), false);
+  assert.equal(
+    sunStatus.textContent,
+    "You slipped away. The moon fairies paint an aurora before drifting home."
+  );
+  for (let frame = 0; frame < 240; frame += 1) scheduler.runFrame();
+  assert.equal(moonAurora.hidden, true, "the aurora should clean itself up");
+  assert.equal(moonFairyField.hidden, true, "rewarding fairies should finish their departure");
+
+  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickSkyCharacter();
+  assert.equal(moonFairyField.hidden, false, "pursuit should replay after an aurora");
+  assert.equal(moonFairyField.children.length, 13);
+  const captureFairy = moonFairyField.children[0];
+  clickSkyCharacter();
+  assert.equal(
+    moonFairyField.children[0],
+    captureFairy,
     "active pursuit should ignore repeated launch"
   );
   const pursuitStartedAt = scheduler.now;
@@ -918,6 +1051,8 @@ const run = async () => {
   );
   assert.equal(moonFirefly.hidden, false);
   assert.equal(moonFairyField.classList.contains("is-companions"), true);
+  assert.equal(sunCharacter.classList.contains("is-moon-angry"), false);
+  assert.equal(moonAurora.hidden, true, "capture should not earn an aurora");
   scrollTo(500);
   assert.equal(
     scene.classList.contains("is-firefly-cursor"),
@@ -926,6 +1061,7 @@ const run = async () => {
   );
   assert.equal(moonFairyField.hidden, true);
   assert.equal(moonFairyField.children.length, 0);
+  assert.equal(moonAurora.hidden, true);
   scrollTo(0);
   scheduler.runFrame();
 
@@ -934,14 +1070,32 @@ const run = async () => {
   skyThemeToggle.dispatch("click");
   assert.equal(skyThemeToggle.getAttribute("aria-pressed"), "false");
   assert.equal(moonFairyField.hidden, true, "day switching should cancel pursuit");
+  assert.equal(moonAurora.hidden, true, "switching should not reward a cancelled pursuit");
   skyThemeToggle.dispatch("click");
   for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickSkyCharacter();
   document.hidden = true;
   document.dispatch("visibilitychange");
   assert.equal(moonFairyField.hidden, true, "tab hiding should cancel pursuit");
   assert.equal(scene.classList.contains("is-firefly-cursor"), false);
+  assert.equal(moonAurora.hidden, true, "tab hiding should not reward a cancelled pursuit");
   document.hidden = false;
   document.dispatch("visibilitychange");
+
+  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickSkyCharacter();
+  scene.dispatch("pointerleave");
+  assert.equal(moonFairyField.hidden, true, "pointer departure should cancel pursuit");
+  assert.equal(moonAurora.hidden, true, "interruption should not earn an aurora");
+
+  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) touchSkyCharacter();
+  assert.equal(moonFairyField.classList.contains("is-static"), true);
+  assert.equal(
+    moonAurora.hidden,
+    true,
+    "touch payoff should stay static rather than award an aurora"
+  );
+  scrollTo(810);
+  assert.equal(moonFairyField.hidden, true);
+  scrollTo(0);
 
   reduceMotion.setMatches(true);
   for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) {
@@ -1005,6 +1159,24 @@ const run = async () => {
   );
   assert.equal([...html.matchAll(/class="aquifer-details/g)].length, 2);
   assert.match(css, /\.aquifer-details \{[\s\S]*?width: 22%;/);
+  assert.match(css, /\.aquifer-details \{[\s\S]*?pointer-events: none;/);
+  assert.equal([...html.matchAll(/class="aquifer-cavefish\b/g)].length, 7);
+  assert.equal([...html.matchAll(/class="aquifer-rock-shelf"/g)].length, 2);
+  assert.equal([...html.matchAll(/class="aquifer-plant\b/g)].length, 4);
+  assert.equal([...html.matchAll(/class="blue-salamander(?:\s|")/g)].length, 2);
+  assert.equal([...html.matchAll(/class="blue-salamander-leg(?:\s|")/g)].length, 8);
+  assert.equal([...html.matchAll(/class="blue-salamander-spots"/g)].length, 2);
+  const aquiferMarkup = [
+    ...html.matchAll(/<div class="aquifer-details[^"]*" aria-hidden="true">([\s\S]*?)<\/div>/g),
+  ];
+  assert.equal(aquiferMarkup.length, 2);
+  aquiferMarkup.forEach((detail) => {
+    assert.doesNotMatch(detail[1], /<(?:a|p|h[1-6])\b/);
+  });
+  assert.match(
+    css,
+    /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.aquifer-details\.is-visible \.aquifer-plant \{[\s\S]*?animation: none;/
+  );
 
   const localReferences = [...html.matchAll(/(?:href|src)="([^"]+)"/g)]
     .map((match) => match[1])
