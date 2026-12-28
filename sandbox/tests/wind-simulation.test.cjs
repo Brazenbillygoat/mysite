@@ -660,3 +660,116 @@ assert.ok(
   constrainedCompletedAt !== null && constrainedCompletedAt < 16,
   "the constrained phrase should clear the moon without stalling"
 );
+
+const changingRouteState = createWindSimulation({
+  glyphWidths: Array(21).fill(10),
+  width: 1200,
+  height: 800,
+  baseline: 282,
+  drift: 168,
+});
+const changingRouteMoon = {
+  type: "circle",
+  x: 425,
+  y: 280,
+  radius: 110,
+  snag: 0.36,
+  curl: 28,
+};
+let changingRouteBounds = { left: 0, top: 58, right: 1200, bottom: 782 };
+let changingRouteBaseline = 282;
+let changingRouteDrift = 168;
+let changingRouteTransitioned = false;
+let changingRouteMinimumDistance = Infinity;
+let changingRouteMaximumInside = 0;
+let changingRouteMaximumVerticalGap = 0;
+let changingRouteMinimumMeanStep = Infinity;
+let changingRouteCompletedAt = null;
+let previousChangingRouteMean = null;
+const changingRouteSides = [];
+
+for (let frame = 0; frame < 20 * 60; frame += 1) {
+  const steeringReach = (changingRouteMoon.radius + 5) / Math.sqrt(0.6);
+  const leadingX = changingRouteState.glyphs.at(-1).x;
+
+  if (
+    !changingRouteTransitioned &&
+    changingRouteState.circleRoutes[0]?.side === 1 &&
+    leadingX > changingRouteMoon.x - steeringReach + 28
+  ) {
+    resizeWindSimulation(changingRouteState, {
+      width: constrainedWidth,
+      height: constrainedHeight,
+      baseline: constrainedBaseline,
+    });
+    Object.assign(changingRouteMoon, constrainedMoon);
+    changingRouteBounds = constrainedBounds;
+    changingRouteBaseline = constrainedBaseline;
+    changingRouteDrift = constrainedDrift;
+    changingRouteTransitioned = true;
+    previousChangingRouteMean =
+      changingRouteState.glyphs.reduce((total, glyph) => total + glyph.x, 0) /
+      changingRouteState.glyphs.length;
+  }
+
+  stepWindSimulation(changingRouteState, {
+    elapsed: 1 / 60,
+    baseline: changingRouteBaseline,
+    drift: changingRouteDrift,
+    obstacles: [changingRouteMoon],
+    bounds: changingRouteBounds,
+  });
+  const activeSide = changingRouteState.circleRoutes[0]?.side;
+  if (activeSide && changingRouteSides.at(-1) !== activeSide) changingRouteSides.push(activeSide);
+
+  if (changingRouteTransitioned) {
+    const distances = changingRouteState.glyphs.map((glyph) =>
+      Math.hypot(glyph.x - changingRouteMoon.x, glyph.y - changingRouteMoon.y)
+    );
+    changingRouteMinimumDistance = Math.min(changingRouteMinimumDistance, ...distances);
+    changingRouteMaximumInside = Math.max(
+      changingRouteMaximumInside,
+      distances.filter((distance) => distance < changingRouteMoon.radius).length
+    );
+    changingRouteMaximumVerticalGap = Math.max(
+      changingRouteMaximumVerticalGap,
+      ...changingRouteState.glyphs
+        .slice(1)
+        .map((glyph, index) => Math.abs(glyph.y - changingRouteState.glyphs[index].y))
+    );
+    const mean =
+      changingRouteState.glyphs.reduce((total, glyph) => total + glyph.x, 0) /
+      changingRouteState.glyphs.length;
+    changingRouteMinimumMeanStep = Math.min(
+      changingRouteMinimumMeanStep,
+      mean - previousChangingRouteMean
+    );
+    previousChangingRouteMean = mean;
+  }
+
+  if (changingRouteState.completed) {
+    changingRouteCompletedAt = frame / 60;
+    break;
+  }
+}
+
+assert.equal(changingRouteTransitioned, true, "the fixture should change bounds during approach");
+assert.deepEqual(
+  changingRouteSides,
+  [1, -1],
+  "an invalid lower route should switch once to the available upper route"
+);
+assert.ok(
+  changingRouteMinimumDistance >= changingRouteMoon.radius,
+  "the reselected route should keep letter centers outside the changed disk"
+);
+assert.equal(changingRouteMaximumInside, 0, "the changed moon should hide no letter centers");
+assert.ok(
+  changingRouteMaximumVerticalGap < 35,
+  "the reselected route should keep adjacent letters coherent"
+);
+assert.ok(changingRouteMinimumMeanStep > 0, "the reselected phrase should keep moving forward");
+assert.ok(
+  changingRouteCompletedAt !== null && changingRouteCompletedAt < 16,
+  "the reselected phrase should clear the changed moon"
+);

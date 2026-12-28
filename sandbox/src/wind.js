@@ -291,14 +291,24 @@
     }
   };
 
+  const circleSteeringSideFits = (state, obstacle, radius, side) => {
+    const glyphRadius = radius - obstacle.radius;
+    const topBound = state.bounds.top + glyphRadius;
+    const bottomBound = state.bounds.bottom - glyphRadius;
+    const topContour = obstacle.y - radius;
+    const bottomContour = obstacle.y + radius;
+
+    return side < 0 ? topContour >= topBound : bottomContour <= bottomBound;
+  };
+
   const chooseCircleSteeringSide = (state, obstacle, radius) => {
     const glyphRadius = radius - obstacle.radius;
     const topBound = state.bounds.top + glyphRadius;
     const bottomBound = state.bounds.bottom - glyphRadius;
     const topContour = obstacle.y - radius;
     const bottomContour = obstacle.y + radius;
-    const topFits = topContour >= topBound;
-    const bottomFits = bottomContour <= bottomBound;
+    const topFits = circleSteeringSideFits(state, obstacle, radius, -1);
+    const bottomFits = circleSteeringSideFits(state, obstacle, radius, 1);
 
     if (topFits && !bottomFits) return -1;
     if (bottomFits && !topFits) return 1;
@@ -331,6 +341,10 @@
       if (route && phraseLeft > obstacle.x + steeringReach) {
         state.circleRoutes[routeIndex] = null;
         route = null;
+      }
+      if (route && !circleSteeringSideFits(state, obstacle, steeringRadius, route.side)) {
+        route = { side: chooseCircleSteeringSide(state, obstacle, steeringRadius) };
+        state.circleRoutes[routeIndex] = route;
       }
       if (!route) {
         const isApproaching =
