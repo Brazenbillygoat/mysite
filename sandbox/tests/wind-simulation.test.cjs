@@ -99,10 +99,14 @@ const phraseCenter = (state) => {
   return (first.x - first.width / 2 + last.x + last.width / 2) / 2;
 };
 const centerBeforeGlyphResize = phraseCenter(boundaryState);
-resizeWindGlyphs(boundaryState, Array(widths.length).fill(18));
+resizeWindGlyphs(boundaryState, Array(widths.length).fill(18), Array(widths.length).fill(24));
 assert.ok(
   boundaryState.glyphs.every((glyph) => glyph.width === 18),
   "responsive glyph widths should update collision and spacing metrics"
+);
+assert.ok(
+  boundaryState.glyphs.every((glyph) => glyph.height === 24),
+  "responsive glyph heights should update collision metrics"
 );
 assert.ok(
   Math.abs(phraseCenter(boundaryState) - centerBeforeGlyphResize) < 0.001,
@@ -215,6 +219,69 @@ const ridgeObstacles = ridgePoints.slice(1).map((point, index) => ({
   snag: index + 1 >= ridgeShape.length - 4 ? 0.7 : 0.42,
   curl: index + 1 >= ridgeShape.length - 4 ? 36 : 24,
 }));
+const runPaintedRidgeClearanceFixture = (displayWidth, glyphWidth, glyphHeight) => {
+  const displayHeight = (displayWidth * mountainArtworkHeight) / mountainArtworkWidth;
+  const points = ridgeShape.map(([sourceX, sourceY]) => ({
+    x: 160 + displayWidth * (sourceX / mountainArtworkWidth),
+    y: 180 + displayHeight * (sourceY / mountainArtworkHeight),
+  }));
+  const peakIndex = ridgeShape.findIndex(([sourceX, sourceY]) => sourceX === 269 && sourceY === 67);
+  const first = points[peakIndex - 1];
+  const second = points[peakIndex];
+  const segmentX = second.x - first.x;
+  const segmentY = second.y - first.y;
+  const segmentLength = Math.hypot(segmentX, segmentY);
+  const normalX = segmentY / segmentLength;
+  const normalY = -segmentX / segmentLength;
+  const paintRadius = Math.hypot(glyphWidth, glyphHeight) / 2;
+  const clearance = 1;
+  const initialDistance = paintRadius + clearance - 1;
+  const state = createWindSimulation({
+    glyphWidths: [glyphWidth],
+    glyphHeights: [glyphHeight],
+    width: displayWidth + 320,
+    height: 900,
+    baseline: 180,
+    drift: 145,
+  });
+  const glyph = state.glyphs[0];
+  glyph.x = (first.x + second.x) / 2 + normalX * initialDistance;
+  glyph.y = (first.y + second.y) / 2 + normalY * initialDistance;
+  const obstacle = {
+    type: "segment",
+    x1: first.x,
+    y1: first.y,
+    x2: second.x,
+    y2: second.y,
+    oneSided: "above",
+    clearance,
+    snag: 0.42,
+    curl: 24,
+  };
+
+  assert.ok(
+    initialDistance > Math.max(5, Math.min(14, glyphWidth * 0.48)) + clearance,
+    `${displayWidth}px fixture should expose the old width-only collision gap`
+  );
+  stepWindSimulation(state, {
+    elapsed: 0,
+    baseline: glyph.y,
+    drift: 145,
+    obstacles: [obstacle],
+    bounds: { top: 0, right: displayWidth + 320, bottom: 900, left: 0 },
+  });
+
+  const signedDistance = (glyph.x - first.x) * normalX + (glyph.y - first.y) * normalY;
+  assert.ok(state.encounters > 0, `${displayWidth}px ridge should catch the painted glyph extent`);
+  assert.ok(
+    signedDistance - paintRadius >= clearance - 0.001,
+    `${displayWidth}px ridge should keep the full painted glyph outside its silhouette`
+  );
+};
+
+runPaintedRidgeClearanceFixture(700, 10, 28);
+runPaintedRidgeClearanceFixture(980, 18, 32);
+
 const cabinPeak =
   ridgePoints[ridgeShape.findIndex(([sourceX, sourceY]) => sourceX === 269 && sourceY === 67)];
 const longRunState = createWindSimulation({

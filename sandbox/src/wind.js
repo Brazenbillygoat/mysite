@@ -13,7 +13,10 @@
 
   const clamp = (value, minimum, maximum) => Math.min(Math.max(value, minimum), maximum);
 
-  const getGlyphRadius = (glyph) => Math.max(5, Math.min(14, glyph.width * 0.48));
+  const getGlyphRadius = (glyph) =>
+    glyph.height > 0
+      ? Math.max(5, Math.hypot(glyph.width, glyph.height) / 2)
+      : Math.max(5, Math.min(14, glyph.width * 0.48));
 
   const resetWindSimulation = (state, baseline = state.baseline) => {
     const phraseWidth = state.glyphs.reduce(
@@ -25,7 +28,12 @@
     state.baseline = clamp(baseline, state.bounds.top, state.bounds.bottom);
     state.glyphs.forEach((glyph, index) => {
       glyph.x = cursor + glyph.width / 2;
-      glyph.y = state.baseline + Math.sin(index * 0.72) * 2;
+      const radius = getGlyphRadius(glyph);
+      glyph.y = clamp(
+        state.baseline + Math.sin(index * 0.72) * 2,
+        state.bounds.top + radius,
+        state.bounds.bottom - radius
+      );
       glyph.vx = state.drift * (0.82 + index / Math.max(40, state.glyphs.length * 5));
       glyph.vy = 0;
       glyph.snagRemaining = 0;
@@ -45,6 +53,7 @@
 
   const createWindSimulation = ({
     glyphWidths,
+    glyphHeights,
     width,
     height,
     baseline = height * 0.35,
@@ -66,6 +75,7 @@
       },
       glyphs: glyphWidths.map((glyphWidth, index) => ({
         width: Math.max(2, glyphWidth),
+        height: Math.max(0, glyphHeights?.[index] ?? 0),
         x: 0,
         y: baseline,
         vx: drift,
@@ -112,8 +122,9 @@
     return state;
   };
 
-  const resizeWindGlyphs = (state, glyphWidths) => {
+  const resizeWindGlyphs = (state, glyphWidths, glyphHeights) => {
     if (!Array.isArray(glyphWidths) || glyphWidths.length !== state.glyphs.length) return state;
+    if (glyphHeights && glyphHeights.length !== state.glyphs.length) return state;
 
     const firstGlyph = state.glyphs[0];
     const lastGlyph = state.glyphs[state.glyphs.length - 1];
@@ -123,6 +134,7 @@
 
     state.glyphs.forEach((glyph, index) => {
       glyph.width = Math.max(2, glyphWidths[index]);
+      if (glyphHeights) glyph.height = Math.max(0, glyphHeights[index]);
     });
 
     const phraseWidth = state.glyphs.reduce(
@@ -132,6 +144,8 @@
     let cursor = center - phraseWidth / 2;
     state.glyphs.forEach((glyph) => {
       glyph.x = cursor + glyph.width / 2;
+      const radius = getGlyphRadius(glyph);
+      glyph.y = clamp(glyph.y, state.bounds.top + radius, state.bounds.bottom - radius);
       cursor += glyph.width + state.spacing;
     });
     state.progressCheckpointX = state.glyphs[0]?.x ?? 0;
@@ -183,7 +197,7 @@
     glyph.y += normalY * correction;
   };
 
-  const collideWithCircle = (state, glyph, obstacle) => {
+  const collideWithCircle = (state, glyph, obstacle, respond = true) => {
     const radius = getGlyphRadius(glyph) + obstacle.radius;
     const deltaX = glyph.x - obstacle.x;
     const deltaY = glyph.y - obstacle.y;
@@ -194,11 +208,11 @@
     const normalY = distance > 0.001 ? deltaY / distance : -1;
     const penetration = radius - distance;
     applyCollisionCorrection(state, glyph, normalX, normalY, penetration);
-    noteEncounter(state, glyph, obstacle, normalX, normalY);
+    if (respond) noteEncounter(state, glyph, obstacle, normalX, normalY);
     return true;
   };
 
-  const collideWithSegment = (state, glyph, obstacle) => {
+  const collideWithSegment = (state, glyph, obstacle, respond = true) => {
     const nearest = nearestPointOnSegment(glyph, obstacle);
     const segmentX = obstacle.x2 - obstacle.x1;
     const segmentY = obstacle.y2 - obstacle.y1;
@@ -219,7 +233,7 @@
         }
         const penetration = radius - distance;
         applyCollisionCorrection(state, glyph, normalX, normalY, penetration);
-        noteEncounter(state, glyph, obstacle, normalX, normalY);
+        if (respond) noteEncounter(state, glyph, obstacle, normalX, normalY);
         return true;
       }
 
@@ -227,7 +241,7 @@
       if (signedDistance >= radius || signedDistance < -radius * 4) return false;
       const penetration = radius - signedDistance;
       applyCollisionCorrection(state, glyph, normalX, normalY, penetration);
-      noteEncounter(state, glyph, obstacle, normalX, normalY);
+      if (respond) noteEncounter(state, glyph, obstacle, normalX, normalY);
       return true;
     }
 
@@ -241,7 +255,7 @@
     }
     const penetration = radius - distance;
     applyCollisionCorrection(state, glyph, normalX, normalY, penetration);
-    noteEncounter(state, glyph, obstacle, normalX, normalY);
+    if (respond) noteEncounter(state, glyph, obstacle, normalX, normalY);
     return true;
   };
 
@@ -508,6 +522,13 @@
 
       constrainPhraseSpacing(state, previousXs, stepDuration);
       steerAroundCircles(state, obstacles, stepDuration);
+      state.glyphs.forEach((glyph) => {
+        if (glyph.escapeRemaining > 0) return;
+        obstacles.forEach((obstacle) => {
+          if (obstacle.type === "circle") collideWithCircle(state, glyph, obstacle, false);
+          if (obstacle.type === "segment") collideWithSegment(state, glyph, obstacle, false);
+        });
+      });
       updateStallRecovery(state);
     }
 

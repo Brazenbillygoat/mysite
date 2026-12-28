@@ -706,7 +706,9 @@ const initAquiferFish = () => {
   };
 
   window.addEventListener("pointermove", handlePointerMove, { passive: true });
-  window.addEventListener("pointerleave", regroup);
+  document.addEventListener("pointerout", (event) => {
+    if (event.relatedTarget === null) regroup();
+  });
   window.addEventListener("blur", reset);
   window.addEventListener("scroll", reset, { passive: true });
   window.addEventListener("resize", reset);
@@ -2127,11 +2129,21 @@ const startSkiWind = (phrase) => {
     }
   };
 
-  const measureGlyphWidths = () => {
+  const readGlyphMetrics = () =>
+    glyphs.map((element) => {
+      const bounds = element.getBoundingClientRect();
+      return { width: bounds.width, height: bounds.height };
+    });
+
+  const measureGlyphMetrics = () => {
     if (!simulation || !glyphMetricsDirty) return;
-    const widths = glyphs.map((element) => element.getBoundingClientRect().width);
-    if (widths.some((width) => width <= 0)) return;
-    window.SandboxWind.resizeWindGlyphs(simulation, widths);
+    const glyphMetrics = readGlyphMetrics();
+    if (glyphMetrics.some(({ width, height }) => width <= 0 || height <= 0)) return;
+    window.SandboxWind.resizeWindGlyphs(
+      simulation,
+      glyphMetrics.map(({ width }) => width),
+      glyphMetrics.map(({ height }) => height)
+    );
     glyphMetricsDirty = false;
   };
 
@@ -2152,7 +2164,8 @@ const startSkiWind = (phrase) => {
       );
       glyphs[index].style.opacity = opacity.toFixed(3);
       glyphs[index].style.transform =
-        `translate3d(${glyph.x - glyph.width / 2}px, ${glyph.y}px, 0) rotate(${angle}rad)`;
+        `translate3d(${glyph.x - glyph.width / 2}px, ${glyph.y - glyph.height / 2}px, 0) ` +
+        `rotate(${angle}rad)`;
     });
   };
 
@@ -2167,7 +2180,7 @@ const startSkiWind = (phrase) => {
       lastTime = null;
       return;
     }
-    measureGlyphWidths();
+    measureGlyphMetrics();
 
     const elapsed = lastTime === null ? 0 : Math.min((now - lastTime) / 1000, 0.06);
     lastTime = now;
@@ -2216,8 +2229,10 @@ const startSkiWind = (phrase) => {
     skiWindLayer.replaceChildren(...letters);
     glyphs = letters;
     measure();
+    const glyphMetrics = readGlyphMetrics();
     simulation = window.SandboxWind.createWindSimulation({
-      glyphWidths: glyphs.map((element) => element.getBoundingClientRect().width),
+      glyphWidths: glyphMetrics.map(({ width }) => width),
+      glyphHeights: glyphMetrics.map(({ height }) => height),
       width: metrics.width,
       height: metrics.height,
       baseline: metrics.baseline,

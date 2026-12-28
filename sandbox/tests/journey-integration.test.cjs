@@ -250,7 +250,10 @@ class MockElement extends MockEventTarget {
     }
     let source = typeof this._rect === "function" ? this._rect() : this._rect || {};
     if (!this._rect && "glyph" in this.dataset) {
-      source = { width: this.ownerDocument.glyphWidth, height: 28 };
+      source = {
+        width: this.ownerDocument.glyphWidth,
+        height: this.ownerDocument.glyphHeight,
+      };
     }
     if (!this._rect && this.parentElement?.classList.contains("forest-line")) {
       const parent = this.parentElement.getBoundingClientRect();
@@ -301,6 +304,7 @@ class MockDocument extends MockEventTarget {
     this.hidden = false;
     this.activeElement = null;
     this.glyphWidth = 10;
+    this.glyphHeight = 28;
     this.documentElement = new MockElement(this, {
       tagName: "html",
       clientWidth: 1200,
@@ -698,6 +702,7 @@ const observedWind = {
   state: null,
   resizeWidths: [],
   glyphWidths: [],
+  glyphHeights: [],
   lastStep: null,
 };
 window.SandboxJourney = journey;
@@ -711,9 +716,10 @@ window.SandboxWind = {
     observedWind.resizeWidths.push(options.width);
     return wind.resizeWindSimulation(state, options);
   },
-  resizeWindGlyphs(state, widths) {
+  resizeWindGlyphs(state, widths, heights) {
     observedWind.glyphWidths.push([...widths]);
-    return wind.resizeWindGlyphs(state, widths);
+    observedWind.glyphHeights.push([...(heights || [])]);
+    return wind.resizeWindGlyphs(state, widths, heights);
   },
   stepWindSimulation(state, options) {
     observedWind.lastStep = {
@@ -791,6 +797,7 @@ const minimumFishDistance = (fish) => {
     )
   );
 };
+const leaveDocument = () => document.dispatch("pointerout", { relatedTarget: null });
 const assertWindRidgePoint = (sourceX, sourceY, label) => {
   const sceneBounds = scene.getBoundingClientRect();
   const mountainBounds = mountainImage.getBoundingClientRect();
@@ -831,6 +838,17 @@ const run = async () => {
   assert.equal(windToggle.getAttribute("aria-pressed"), "true");
   assert.equal(skyThemeToggle.getAttribute("aria-label"), "Night mode");
   scheduler.runFrame();
+  assert.ok(
+    observedWind.state.glyphs.every((glyph) => glyph.height === 28),
+    "wind collision metrics should include rendered glyph heights"
+  );
+  const firstWindGlyph = observedWind.state.glyphs[0];
+  const firstWindTranslation = translatedPoint(windLayer.children[0]);
+  assert.ok(
+    Math.abs(firstWindTranslation.x - (firstWindGlyph.x - firstWindGlyph.width / 2)) < 0.01 &&
+      Math.abs(firstWindTranslation.y - (firstWindGlyph.y - firstWindGlyph.height / 2)) < 0.01,
+    "wind rendering should center each measured glyph on its collision point"
+  );
 
   for (let frame = 0; frame < 90; frame += 1) scheduler.runFrame();
   const windTimeBeforeContinuousScroll = observedWind.state.time;
@@ -945,6 +963,7 @@ const run = async () => {
   );
 
   document.glyphWidth = 18;
+  document.glyphHeight = 32;
   window.dispatch("resize");
   scheduler.runFrame();
   scheduler.runFrame();
@@ -954,8 +973,12 @@ const run = async () => {
     "responsive font widths should reach the simulation"
   );
   assert.ok(
-    observedWind.state.glyphs.every((glyph) => glyph.width === 18),
-    "responsive collision radii should use current glyph widths"
+    observedWind.glyphHeights.at(-1).every((height) => height === 32),
+    "responsive font heights should reach the simulation"
+  );
+  assert.ok(
+    observedWind.state.glyphs.every((glyph) => glyph.width === 18 && glyph.height === 32),
+    "responsive collision radii should use current glyph dimensions"
   );
 
   for (let poke = 0; poke < journey.SUN_POKES_TO_FIRE - 1; poke += 1) clickSkyCharacter();
@@ -1376,7 +1399,7 @@ const run = async () => {
     idleFrameCount,
     "a distant pointer should not schedule fish animation"
   );
-  window.dispatch("pointerleave");
+  leaveDocument();
 
   aquiferTop = window.innerHeight + 100;
   const offscreenBoundsReads = totalFishBoundsReads();
@@ -1398,7 +1421,7 @@ const run = async () => {
     "offscreen schools should not schedule fish animation"
   );
   aquiferTop = 410;
-  window.dispatch("pointerleave");
+  leaveDocument();
 
   const rapidBoundsReads = totalFishBoundsReads();
   window.dispatch("pointermove", { clientX: 210, clientY: 480, pointerType: "mouse" });
@@ -1424,7 +1447,7 @@ const run = async () => {
     rightFish.every((fish) => fish.offsetWriteCount === 0),
     "a nearby left-school pointer should not animate the right school"
   );
-  window.dispatch("pointerleave");
+  leaveDocument();
   for (let frame = 0; frame < 180; frame += 1) scheduler.runFrame(8);
   assert.ok(allFish.every((fish) => fishShiftDistance(fish) < 0.1));
   assert.equal(scheduler.frames.size, idleFrameCount);
@@ -1511,7 +1534,13 @@ const run = async () => {
   );
   assert.ok(minimumFishDistance(rightFish) > 12, "the approaching right school should not pile up");
 
-  window.dispatch("pointerleave");
+  document.dispatch("pointerout", { relatedTarget: aquiferRight });
+  scheduler.runFrame(16);
+  assert.ok(
+    Math.max(...rightFish.map(fishShiftDistance)) > 5,
+    "moving between document elements should not regroup the fish"
+  );
+  leaveDocument();
   for (let frame = 0; frame < 90; frame += 1) scheduler.runFrame(16);
   assert.ok(
     allFish.every((fish) => fishShiftDistance(fish) < 0.1),
