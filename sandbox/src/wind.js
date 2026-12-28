@@ -342,15 +342,26 @@
         state.circleRoutes[routeIndex] = null;
         route = null;
       }
-      if (route && !circleSteeringSideFits(state, obstacle, steeringRadius, route.side)) {
-        route = { side: chooseCircleSteeringSide(state, obstacle, steeringRadius) };
+      if (route && phraseRight >= obstacle.x - obstacle.radius) route.committed = true;
+      if (
+        route &&
+        !route.committed &&
+        !circleSteeringSideFits(state, obstacle, steeringRadius, route.side)
+      ) {
+        route = {
+          side: chooseCircleSteeringSide(state, obstacle, steeringRadius),
+          committed: false,
+        };
         state.circleRoutes[routeIndex] = route;
       }
       if (!route) {
         const isApproaching =
           phraseRight >= obstacle.x - steeringReach && phraseLeft <= obstacle.x + steeringReach;
         if (!isApproaching || Math.abs(state.baseline - obstacle.y) >= steeringRadius) return;
-        route = { side: chooseCircleSteeringSide(state, obstacle, steeringRadius) };
+        route = {
+          side: chooseCircleSteeringSide(state, obstacle, steeringRadius),
+          committed: false,
+        };
         state.circleRoutes[routeIndex] = route;
       }
       const side = route.side;

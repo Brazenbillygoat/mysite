@@ -661,115 +661,190 @@ assert.ok(
   "the constrained phrase should clear the moon without stalling"
 );
 
-const changingRouteState = createWindSimulation({
-  glyphWidths: Array(21).fill(10),
-  width: 1200,
-  height: 800,
-  baseline: 282,
-  drift: 168,
-});
-const changingRouteMoon = {
-  type: "circle",
-  x: 425,
-  y: 280,
-  radius: 110,
-  snag: 0.36,
-  curl: 28,
+const meanGlyphX = (state) =>
+  state.glyphs.reduce((total, glyph) => total + glyph.x, 0) / state.glyphs.length;
+
+const runChangingRouteFixture = ({ shouldTransition, applyTransition }) => {
+  const state = createWindSimulation({
+    glyphWidths: Array(21).fill(10),
+    width: 1200,
+    height: 800,
+    baseline: 282,
+    drift: 168,
+  });
+  const moon = {
+    type: "circle",
+    x: 425,
+    y: 280,
+    radius: 110,
+    snag: 0.36,
+    curl: 28,
+  };
+  let bounds = { left: 0, top: 58, right: 1200, bottom: 782 };
+  let baseline = 282;
+  let drift = 168;
+  let transitioned = false;
+  let committedAtTransition = null;
+  let minimumDistance = Infinity;
+  let maximumInside = 0;
+  let maximumVerticalGap = 0;
+  let minimumMeanStep = Infinity;
+  let maximumMeanStep = -Infinity;
+  let maximumGlyphStep = 0;
+  let completedAt = null;
+  let previousMean = null;
+  const routeSides = [];
+
+  for (let frame = 0; frame < 20 * 60; frame += 1) {
+    const steeringReach = (moon.radius + 5) / Math.sqrt(0.6);
+    const leadingX = state.glyphs.at(-1).x;
+
+    if (!transitioned && shouldTransition({ state, moon, steeringReach, leadingX })) {
+      committedAtTransition = state.circleRoutes[0]?.committed ?? false;
+      ({ bounds, baseline, drift } = applyTransition({ state, moon, bounds }));
+      transitioned = true;
+      previousMean = meanGlyphX(state);
+    }
+
+    const previousXs = state.glyphs.map((glyph) => glyph.x);
+    stepWindSimulation(state, {
+      elapsed: 1 / 60,
+      baseline,
+      drift,
+      obstacles: [moon],
+      bounds,
+    });
+    const activeSide = state.circleRoutes[0]?.side;
+    if (activeSide && routeSides.at(-1) !== activeSide) routeSides.push(activeSide);
+
+    if (transitioned) {
+      const distances = state.glyphs.map((glyph) => Math.hypot(glyph.x - moon.x, glyph.y - moon.y));
+      minimumDistance = Math.min(minimumDistance, ...distances);
+      maximumInside = Math.max(
+        maximumInside,
+        distances.filter((distance) => distance < moon.radius).length
+      );
+      maximumVerticalGap = Math.max(
+        maximumVerticalGap,
+        ...state.glyphs.slice(1).map((glyph, index) => Math.abs(glyph.y - state.glyphs[index].y))
+      );
+      maximumGlyphStep = Math.max(
+        maximumGlyphStep,
+        ...state.glyphs.map((glyph, index) => glyph.x - previousXs[index])
+      );
+      const mean = meanGlyphX(state);
+      minimumMeanStep = Math.min(minimumMeanStep, mean - previousMean);
+      maximumMeanStep = Math.max(maximumMeanStep, mean - previousMean);
+      previousMean = mean;
+    }
+
+    if (state.completed) {
+      completedAt = frame / 60;
+      break;
+    }
+  }
+
+  return {
+    committedAtTransition,
+    completedAt,
+    maximumGlyphStep,
+    maximumInside,
+    maximumMeanStep,
+    maximumVerticalGap,
+    minimumDistance,
+    minimumMeanStep,
+    moonRadius: moon.radius,
+    routeSides,
+    transitioned,
+  };
 };
-let changingRouteBounds = { left: 0, top: 58, right: 1200, bottom: 782 };
-let changingRouteBaseline = 282;
-let changingRouteDrift = 168;
-let changingRouteTransitioned = false;
-let changingRouteMinimumDistance = Infinity;
-let changingRouteMaximumInside = 0;
-let changingRouteMaximumVerticalGap = 0;
-let changingRouteMinimumMeanStep = Infinity;
-let changingRouteCompletedAt = null;
-let previousChangingRouteMean = null;
-const changingRouteSides = [];
 
-for (let frame = 0; frame < 20 * 60; frame += 1) {
-  const steeringReach = (changingRouteMoon.radius + 5) / Math.sqrt(0.6);
-  const leadingX = changingRouteState.glyphs.at(-1).x;
-
-  if (
-    !changingRouteTransitioned &&
-    changingRouteState.circleRoutes[0]?.side === 1 &&
-    leadingX > changingRouteMoon.x - steeringReach + 28
-  ) {
-    resizeWindSimulation(changingRouteState, {
+const earlyRouteChange = runChangingRouteFixture({
+  shouldTransition: ({ state, moon, steeringReach, leadingX }) =>
+    state.circleRoutes[0]?.side === 1 && leadingX > moon.x - steeringReach + 28,
+  applyTransition: ({ state, moon }) => {
+    resizeWindSimulation(state, {
       width: constrainedWidth,
       height: constrainedHeight,
       baseline: constrainedBaseline,
     });
-    Object.assign(changingRouteMoon, constrainedMoon);
-    changingRouteBounds = constrainedBounds;
-    changingRouteBaseline = constrainedBaseline;
-    changingRouteDrift = constrainedDrift;
-    changingRouteTransitioned = true;
-    previousChangingRouteMean =
-      changingRouteState.glyphs.reduce((total, glyph) => total + glyph.x, 0) /
-      changingRouteState.glyphs.length;
-  }
+    Object.assign(moon, constrainedMoon);
+    return {
+      bounds: constrainedBounds,
+      baseline: constrainedBaseline,
+      drift: constrainedDrift,
+    };
+  },
+});
 
-  stepWindSimulation(changingRouteState, {
-    elapsed: 1 / 60,
-    baseline: changingRouteBaseline,
-    drift: changingRouteDrift,
-    obstacles: [changingRouteMoon],
-    bounds: changingRouteBounds,
-  });
-  const activeSide = changingRouteState.circleRoutes[0]?.side;
-  if (activeSide && changingRouteSides.at(-1) !== activeSide) changingRouteSides.push(activeSide);
-
-  if (changingRouteTransitioned) {
-    const distances = changingRouteState.glyphs.map((glyph) =>
-      Math.hypot(glyph.x - changingRouteMoon.x, glyph.y - changingRouteMoon.y)
-    );
-    changingRouteMinimumDistance = Math.min(changingRouteMinimumDistance, ...distances);
-    changingRouteMaximumInside = Math.max(
-      changingRouteMaximumInside,
-      distances.filter((distance) => distance < changingRouteMoon.radius).length
-    );
-    changingRouteMaximumVerticalGap = Math.max(
-      changingRouteMaximumVerticalGap,
-      ...changingRouteState.glyphs
-        .slice(1)
-        .map((glyph, index) => Math.abs(glyph.y - changingRouteState.glyphs[index].y))
-    );
-    const mean =
-      changingRouteState.glyphs.reduce((total, glyph) => total + glyph.x, 0) /
-      changingRouteState.glyphs.length;
-    changingRouteMinimumMeanStep = Math.min(
-      changingRouteMinimumMeanStep,
-      mean - previousChangingRouteMean
-    );
-    previousChangingRouteMean = mean;
-  }
-
-  if (changingRouteState.completed) {
-    changingRouteCompletedAt = frame / 60;
-    break;
-  }
-}
-
-assert.equal(changingRouteTransitioned, true, "the fixture should change bounds during approach");
+assert.equal(
+  earlyRouteChange.transitioned,
+  true,
+  "the early fixture should change during approach"
+);
+assert.equal(
+  earlyRouteChange.committedAtTransition,
+  false,
+  "the early fixture should change before rounding the moon"
+);
 assert.deepEqual(
-  changingRouteSides,
+  earlyRouteChange.routeSides,
   [1, -1],
-  "an invalid lower route should switch once to the available upper route"
+  "an uncommitted lower route should switch once to the available upper route"
 );
 assert.ok(
-  changingRouteMinimumDistance >= changingRouteMoon.radius,
-  "the reselected route should keep letter centers outside the changed disk"
+  earlyRouteChange.minimumDistance >= earlyRouteChange.moonRadius,
+  "the early reselection should keep letter centers outside the changed disk"
 );
-assert.equal(changingRouteMaximumInside, 0, "the changed moon should hide no letter centers");
+assert.equal(earlyRouteChange.maximumInside, 0, "the early change should hide no letter centers");
 assert.ok(
-  changingRouteMaximumVerticalGap < 35,
-  "the reselected route should keep adjacent letters coherent"
+  earlyRouteChange.maximumVerticalGap < 35,
+  "the early reselection should keep adjacent letters coherent"
 );
-assert.ok(changingRouteMinimumMeanStep > 0, "the reselected phrase should keep moving forward");
+assert.ok(earlyRouteChange.minimumMeanStep > 0, "the early reselection should keep moving forward");
 assert.ok(
-  changingRouteCompletedAt !== null && changingRouteCompletedAt < 16,
-  "the reselected phrase should clear the changed moon"
+  earlyRouteChange.completedAt !== null && earlyRouteChange.completedAt < 16,
+  "the early reselection should clear the changed moon"
+);
+
+const midPassRouteChange = runChangingRouteFixture({
+  shouldTransition: ({ state, moon, leadingX }) =>
+    state.circleRoutes[0]?.side === 1 && leadingX >= moon.x,
+  applyTransition: ({ bounds }) => ({
+    bounds: { ...bounds, bottom: 390 },
+    baseline: 282,
+    drift: 168,
+  }),
+});
+
+assert.equal(
+  midPassRouteChange.transitioned,
+  true,
+  "the mid-pass fixture should tighten its bounds"
+);
+assert.equal(
+  midPassRouteChange.committedAtTransition,
+  true,
+  "the lower route should be committed before its space closes"
+);
+assert.deepEqual(
+  midPassRouteChange.routeSides,
+  [1],
+  "a committed lower route should remain stable through a mid-pass squeeze"
+);
+assert.ok(
+  midPassRouteChange.minimumDistance >= midPassRouteChange.moonRadius - 5.1,
+  "the squeezed route should limit unavoidable disk-edge occlusion"
+);
+assert.ok(midPassRouteChange.maximumInside <= 8, "the squeeze should not hide most of the phrase");
+assert.ok(
+  midPassRouteChange.maximumVerticalGap < 40,
+  "the squeezed route should keep adjacent letters coherent"
+);
+assert.ok(midPassRouteChange.minimumMeanStep > 0, "the squeezed route should keep moving forward");
+assert.ok(midPassRouteChange.maximumMeanStep < 6, "the squeezed route should not teleport forward");
+assert.ok(midPassRouteChange.maximumGlyphStep < 7, "the squeeze should keep glyph steps local");
+assert.ok(
+  midPassRouteChange.completedAt !== null && midPassRouteChange.completedAt < 16,
+  "the squeezed route should clear the moon without stalling"
 );
