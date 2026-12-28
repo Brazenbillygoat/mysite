@@ -448,6 +448,7 @@ const initAquiferFish = () => {
   const hoverPointer = window.matchMedia("(any-hover: hover)");
   const schools = aquiferDetails
     .map((details) => ({
+      active: false,
       bounds: null,
       details,
       fish: [...details.querySelectorAll(".aquifer-cavefish")].map((element, index) => ({
@@ -497,8 +498,10 @@ const initAquiferFish = () => {
     fish.element.style.setProperty("--fish-shift-x", `${fish.x.toFixed(2)}px`);
     fish.element.style.setProperty("--fish-shift-y", `${fish.y.toFixed(2)}px`);
   };
-  const measureSchool = (school) => {
+  const measureSchoolBounds = (school) => {
     school.bounds = school.details.getBoundingClientRect();
+  };
+  const measureSchoolFish = (school) => {
     school.fish.forEach((fish) => {
       const bounds = fish.element.getBoundingClientRect();
       fish.width = bounds.width;
@@ -507,6 +510,8 @@ const initAquiferFish = () => {
       fish.homeY = bounds.top + bounds.height / 2 - fish.y;
     });
   };
+  const schoolHasOffset = (school) =>
+    school.fish.some((fish) => Math.abs(fish.x) > 0.001 || Math.abs(fish.y) > 0.001);
   const setFishTarget = (school, fish, x, y) => {
     const minimumX = school.bounds.left + fish.width / 2 + 4;
     const maximumX = school.bounds.right - fish.width / 2 - 4;
@@ -576,18 +581,21 @@ const initAquiferFish = () => {
     frame = null;
     lastFrameTime = null;
   };
+  const resetSchool = (school) => {
+    const hadOffset = schoolHasOffset(school);
+    school.active = false;
+    school.nearPointer = false;
+    setHomeTargets(school);
+    school.fish.forEach((fish) => {
+      fish.x = 0;
+      fish.y = 0;
+      if (hadOffset) writeFishOffset(fish);
+    });
+  };
   const reset = () => {
     pointer.active = false;
     stop();
-    schools.forEach((school) => {
-      school.nearPointer = false;
-      setHomeTargets(school);
-      school.fish.forEach((fish) => {
-        fish.x = 0;
-        fish.y = 0;
-        writeFishOffset(fish);
-      });
-    });
+    schools.forEach(resetSchool);
   };
   const updateTargets = (school, now) => {
     if (!pointer.active || !school.nearPointer) {
@@ -614,7 +622,8 @@ const initAquiferFish = () => {
     let keepMoving = false;
 
     schools.forEach((school) => {
-      keepMoving = updateTargets(school, now) || keepMoving;
+      if (!school.active) return;
+      let schoolMoving = updateTargets(school, now);
       const response = school.mode === "scatter" ? 11 : school.mode === "approach" ? 3.4 : 5.8;
       const progress = 1 - Math.exp(-response * elapsed);
 
@@ -627,10 +636,13 @@ const initAquiferFish = () => {
         } else {
           fish.x += deltaX * progress;
           fish.y += deltaY * progress;
-          keepMoving = true;
+          schoolMoving = true;
         }
         writeFishOffset(fish);
       });
+
+      if (school.mode === "home" && !schoolMoving) school.active = false;
+      keepMoving = schoolMoving || keepMoving;
     });
 
     if (keepMoving) frame = window.requestAnimationFrame(animate);
@@ -641,11 +653,14 @@ const initAquiferFish = () => {
   };
   const regroup = () => {
     pointer.active = false;
+    let needsFrame = false;
     schools.forEach((school) => {
       school.nearPointer = false;
       setHomeTargets(school);
+      school.active = schoolHasOffset(school);
+      needsFrame = school.active || needsFrame;
     });
-    ensureRunning();
+    if (needsFrame) ensureRunning();
   };
   const handlePointerMove = (event) => {
     if (event.pointerType && event.pointerType !== "mouse") return;
@@ -655,7 +670,7 @@ const initAquiferFish = () => {
     }
 
     const now = performance.now();
-    const elapsed = Math.max(16, now - pointer.lastMoveAt);
+    const elapsed = Math.max(1, now - pointer.lastMoveAt);
     pointer.speed = pointer.active
       ? (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) / elapsed) * 1000
       : 0;
@@ -664,16 +679,30 @@ const initAquiferFish = () => {
     pointer.x = event.clientX;
     pointer.y = event.clientY;
 
+    let needsFrame = false;
     schools.forEach((school) => {
-      measureSchool(school);
-      school.nearPointer =
-        schoolIsVisible(school.bounds) &&
-        distanceToBounds(pointer.x, pointer.y, school.bounds) <= 72;
-      if (!school.nearPointer) setHomeTargets(school);
-      else if (pointer.speed >= 420) setScatterTargets(school, now);
-      else school.mode = "waiting";
+      measureSchoolBounds(school);
+      const visible = schoolIsVisible(school.bounds);
+      school.nearPointer = visible && distanceToBounds(pointer.x, pointer.y, school.bounds) <= 72;
+
+      if (school.nearPointer) {
+        measureSchoolFish(school);
+        school.active = true;
+        if (pointer.speed >= 420) setScatterTargets(school, now);
+        else school.mode = "waiting";
+        needsFrame = true;
+      } else if (!visible) {
+        resetSchool(school);
+      } else if (schoolHasOffset(school)) {
+        school.active = true;
+        setHomeTargets(school);
+        needsFrame = true;
+      } else {
+        school.active = false;
+        setHomeTargets(school);
+      }
     });
-    ensureRunning();
+    if (needsFrame) ensureRunning();
   };
 
   window.addEventListener("pointermove", handlePointerMove, { passive: true });

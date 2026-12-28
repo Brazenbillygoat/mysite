@@ -612,19 +612,21 @@ const recentRoom = new MockElement(document, {
   className: "profile-room profile-room-recent",
   dataset: { room: "recent" },
 });
+let aquiferTop = 410;
 const aquiferLeft = new MockElement(document, {
   className: "aquifer-details aquifer-details-left",
-  rect: rect(170, 410, 220, 170),
+  rect: () => rect(170, aquiferTop, 220, 170),
 });
 const aquiferRight = new MockElement(document, {
   className: "aquifer-details aquifer-details-right",
-  rect: rect(810, 410, 220, 170),
+  rect: () => rect(810, aquiferTop, 220, 170),
 });
 const createMockFish = (school, className, left, top, width, height) => {
   let fish;
   fish = new MockElement(document, {
     className: `aquifer-cavefish ${className}`,
     rect: () => {
+      fish.boundsReadCount += 1;
       const schoolBounds = school.getBoundingClientRect();
       const shiftX = Number(fish.style.getPropertyValue("--fish-shift-x").replace("px", "")) || 0;
       const shiftY = Number(fish.style.getPropertyValue("--fish-shift-y").replace("px", "")) || 0;
@@ -636,6 +638,15 @@ const createMockFish = (school, className, left, top, width, height) => {
       );
     },
   });
+  fish.boundsReadCount = 0;
+  fish.offsetWriteCount = 0;
+  const setProperty = fish.style.setProperty.bind(fish.style);
+  fish.style.setProperty = (name, value) => {
+    if (name === "--fish-shift-x" || name === "--fish-shift-y") {
+      fish.offsetWriteCount += 1;
+    }
+    setProperty(name, value);
+  };
   school.append(fish);
   return fish;
 };
@@ -1342,6 +1353,82 @@ const run = async () => {
 
   assert.ok(allFish.every((fish) => fishShiftDistance(fish) === 0));
   const idleFrameCount = scheduler.frames.size;
+  const totalFishBoundsReads = () =>
+    allFish.reduce((total, fish) => total + fish.boundsReadCount, 0);
+  const totalFishOffsetWrites = () =>
+    allFish.reduce((total, fish) => total + fish.offsetWriteCount, 0);
+
+  const distantBoundsReads = totalFishBoundsReads();
+  const distantOffsetWrites = totalFishOffsetWrites();
+  window.dispatch("pointermove", { clientX: 600, clientY: 120, pointerType: "mouse" });
+  assert.equal(
+    totalFishBoundsReads(),
+    distantBoundsReads,
+    "a distant pointer should not measure either fish school"
+  );
+  assert.equal(
+    totalFishOffsetWrites(),
+    distantOffsetWrites,
+    "a distant pointer should not write fish offsets"
+  );
+  assert.equal(
+    scheduler.frames.size,
+    idleFrameCount,
+    "a distant pointer should not schedule fish animation"
+  );
+  window.dispatch("pointerleave");
+
+  aquiferTop = window.innerHeight + 100;
+  const offscreenBoundsReads = totalFishBoundsReads();
+  const offscreenOffsetWrites = totalFishOffsetWrites();
+  window.dispatch("pointermove", { clientX: 210, clientY: 480, pointerType: "mouse" });
+  assert.equal(
+    totalFishBoundsReads(),
+    offscreenBoundsReads,
+    "offscreen schools should not measure individual fish"
+  );
+  assert.equal(
+    totalFishOffsetWrites(),
+    offscreenOffsetWrites,
+    "offscreen schools should not write fish offsets"
+  );
+  assert.equal(
+    scheduler.frames.size,
+    idleFrameCount,
+    "offscreen schools should not schedule fish animation"
+  );
+  aquiferTop = 410;
+  window.dispatch("pointerleave");
+
+  const rapidBoundsReads = totalFishBoundsReads();
+  window.dispatch("pointermove", { clientX: 210, clientY: 480, pointerType: "mouse" });
+  assert.equal(
+    totalFishBoundsReads() - rapidBoundsReads,
+    leftFish.length,
+    "a nearby pointer should measure only its visible school"
+  );
+  scheduler.runFrame(8);
+  const secondRapidBoundsReads = totalFishBoundsReads();
+  window.dispatch("pointermove", { clientX: 215, clientY: 480, pointerType: "mouse" });
+  assert.equal(
+    totalFishBoundsReads() - secondRapidBoundsReads,
+    leftFish.length,
+    "sub-16ms movement should still measure only the nearby school"
+  );
+  for (let frame = 0; frame < 12; frame += 1) scheduler.runFrame(8);
+  assert.ok(
+    Math.max(...leftFish.map(fishShiftDistance)) > 8,
+    "sub-16ms pointer movement should trigger visible scatter"
+  );
+  assert.ok(
+    rightFish.every((fish) => fish.offsetWriteCount === 0),
+    "a nearby left-school pointer should not animate the right school"
+  );
+  window.dispatch("pointerleave");
+  for (let frame = 0; frame < 180; frame += 1) scheduler.runFrame(8);
+  assert.ok(allFish.every((fish) => fishShiftDistance(fish) < 0.1));
+  assert.equal(scheduler.frames.size, idleFrameCount);
+
   const leftHomes = leftFish.map(fishCenter);
   const rightHomes = rightFish.map(fishCenter);
   window.dispatch("pointermove", { clientX: 210, clientY: 480, pointerType: "mouse" });
