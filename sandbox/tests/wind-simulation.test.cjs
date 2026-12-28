@@ -160,33 +160,49 @@ assert.ok(
   "a distant finite segment should not deflect a glyph"
 );
 
+const mountainArtworkWidth = 598;
+const mountainArtworkHeight = 357;
 const ridgeShape = [
-  [0, 0.96],
-  [0.13, 0.77],
-  [0.2, 0.55],
-  [0.23, 0.54],
-  [0.28, 0.38],
-  [0.31, 0.44],
-  [0.36, 0.35],
-  [0.4, 0.15],
-  [0.45, 0.08],
-  [0.49, 0.14],
-  [0.54, 0.36],
-  [0.58, 0.39],
-  [0.59, 0.23],
-  [0.63, 0.17],
-  [0.66, 0.35],
-  [0.71, 0.42],
-  [0.78, 0.68],
-  [0.8, 0.64],
-  [0.84, 0.7],
-  [0.89, 0.86],
-  [0.95, 0.91],
-  [1, 1],
+  [0, 357],
+  [7, 344],
+  [9, 335],
+  [47, 314],
+  [83, 286],
+  [100, 244],
+  [122, 202],
+  [139, 201],
+  [168, 150],
+  [170, 149],
+  [185, 163],
+  [194, 148],
+  [220, 133],
+  [242, 84],
+  [269, 67],
+  [294, 85],
+  [313, 128],
+  [315, 130],
+  [343, 141],
+  [352, 110],
+  [370, 99],
+  [389, 133],
+  [418, 153],
+  [441, 198],
+  [462, 220],
+  [475, 208],
+  [494, 222],
+  [503, 240],
+  [508, 264],
+  [535, 294],
+  [561, 313],
+  [575, 327],
+  [583, 336],
+  [597, 357],
 ];
-const ridgePoints = ridgeShape.map(([xProgress, yProgress]) => ({
-  x: 250 + 700 * xProgress,
-  y: 220 + 500 * yProgress,
+const ridgeDisplayWidth = 700;
+const ridgeDisplayHeight = (ridgeDisplayWidth * mountainArtworkHeight) / mountainArtworkWidth;
+const ridgePoints = ridgeShape.map(([sourceX, sourceY]) => ({
+  x: 250 + ridgeDisplayWidth * (sourceX / mountainArtworkWidth),
+  y: 220 + ridgeDisplayHeight * (sourceY / mountainArtworkHeight),
 }));
 const ridgeObstacles = ridgePoints.slice(1).map((point, index) => ({
   type: "segment",
@@ -195,15 +211,17 @@ const ridgeObstacles = ridgePoints.slice(1).map((point, index) => ({
   x2: point.x,
   y2: point.y,
   oneSided: "above",
-  clearance: 3,
-  snag: index + 1 > 17 ? 0.7 : 0.42,
-  curl: index + 1 > 17 ? 36 : 24,
+  clearance: 1,
+  snag: index + 1 >= ridgeShape.length - 4 ? 0.7 : 0.42,
+  curl: index + 1 >= ridgeShape.length - 4 ? 36 : 24,
 }));
+const cabinPeak =
+  ridgePoints[ridgeShape.findIndex(([sourceX, sourceY]) => sourceX === 269 && sourceY === 67)];
 const longRunState = createWindSimulation({
   glyphWidths: Array(21).fill(10),
   width: 1200,
   height: 1000,
-  baseline: 259.2,
+  baseline: cabinPeak.y - 3,
   drift: 168,
 });
 let completedAt = null;
@@ -211,14 +229,14 @@ let maximumDeflection = 0;
 for (let frame = 0; frame < 15 * 60; frame += 1) {
   stepWindSimulation(longRunState, {
     elapsed: 1 / 60,
-    baseline: 259.2,
+    baseline: cabinPeak.y - 3,
     drift: 168,
     obstacles: ridgeObstacles,
     bounds: { top: 58, right: 1200, bottom: 702, left: 0 },
   });
   maximumDeflection = Math.max(
     maximumDeflection,
-    ...longRunState.glyphs.map((glyph) => Math.abs(glyph.y - 259.2))
+    ...longRunState.glyphs.map((glyph) => Math.abs(glyph.y - (cabinPeak.y - 3)))
   );
   if (longRunState.completed) {
     completedAt = frame / 60;
@@ -230,7 +248,7 @@ const recoveredGaps = longRunState.glyphs
   .map((glyph, index) => glyph.x - longRunState.glyphs[index].x);
 assert.ok(longRunState.encounters > 0, "the full ridge should catch the phrase");
 assert.ok(longRunState.encounters < 100, "ridge catches should stay bounded rather than pile up");
-assert.ok(maximumDeflection > 20, "ridge catches should visibly deflect glyphs");
+assert.ok(maximumDeflection > 15, "ridge catches should visibly deflect glyphs");
 assert.ok(completedAt !== null && completedAt < 14, "the phrase should clear the ridge and exit");
 assert.ok(Math.min(...recoveredGaps) > 8, "the phrase should recover legible spacing");
 assert.ok(Math.max(...recoveredGaps) < 18, "the phrase should recover without stretching apart");
@@ -242,9 +260,9 @@ const runMeasuredRidgeFixture = (width, viewportHeight) => {
   const scrollOffset = 0.4 * sceneHeight;
   const baseline = scrollOffset + 0.36 * viewportHeight;
   const drift = Math.min(width * 0.14, 210);
-  const points = ridgeShape.map(([xProgress, yProgress]) => ({
-    x: 0.01 * width + xProgress * mountainWidth,
-    y: sceneHeight - mountainHeight + yProgress * mountainHeight,
+  const points = ridgeShape.map(([sourceX, sourceY]) => ({
+    x: 0.01 * width + (sourceX / mountainArtworkWidth) * mountainWidth,
+    y: sceneHeight - mountainHeight + (sourceY / mountainArtworkHeight) * mountainHeight,
   }));
   const obstacles = points.slice(1).map((point, index) => ({
     type: "segment",
@@ -253,9 +271,9 @@ const runMeasuredRidgeFixture = (width, viewportHeight) => {
     x2: point.x,
     y2: point.y,
     oneSided: "above",
-    clearance: 3,
-    snag: index + 1 > 17 ? 0.7 : 0.42,
-    curl: index + 1 > 17 ? 36 : 24,
+    clearance: 1,
+    snag: index + 1 >= ridgeShape.length - 4 ? 0.7 : 0.42,
+    curl: index + 1 >= ridgeShape.length - 4 ? 36 : 24,
   }));
   const bounds = {
     left: 0,

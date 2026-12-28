@@ -444,6 +444,250 @@ const initAquiferDetails = () => {
   aquiferDetails.forEach((details) => observer.observe(details));
 };
 
+const initAquiferFish = () => {
+  const hoverPointer = window.matchMedia("(any-hover: hover)");
+  const schools = aquiferDetails
+    .map((details) => ({
+      bounds: null,
+      details,
+      fish: [...details.querySelectorAll(".aquifer-cavefish")].map((element, index) => ({
+        element,
+        height: 0,
+        homeX: 0,
+        homeY: 0,
+        index,
+        targetX: 0,
+        targetY: 0,
+        width: 0,
+        x: 0,
+        y: 0,
+      })),
+      mode: "home",
+      nearPointer: false,
+      scatterUntil: 0,
+    }))
+    .filter((school) => school.fish.length);
+
+  if (!schools.length) return;
+
+  const pointer = {
+    active: false,
+    lastMoveAt: 0,
+    speed: 0,
+    x: 0,
+    y: 0,
+  };
+  let frame = null;
+  let lastFrameTime = null;
+
+  const clamp = (value, minimum, maximum) => Math.min(Math.max(value, minimum), maximum);
+  const canMove = () =>
+    hoverPointer.matches && !reduceMotion.matches && window.innerWidth > 760 && !document.hidden;
+  const schoolIsVisible = (bounds) =>
+    bounds.right > 0 &&
+    bounds.left < window.innerWidth &&
+    bounds.bottom > 0 &&
+    bounds.top < window.innerHeight;
+  const distanceToBounds = (x, y, bounds) =>
+    Math.hypot(
+      Math.max(bounds.left - x, 0, x - bounds.right),
+      Math.max(bounds.top - y, 0, y - bounds.bottom)
+    );
+  const writeFishOffset = (fish) => {
+    fish.element.style.setProperty("--fish-shift-x", `${fish.x.toFixed(2)}px`);
+    fish.element.style.setProperty("--fish-shift-y", `${fish.y.toFixed(2)}px`);
+  };
+  const measureSchool = (school) => {
+    school.bounds = school.details.getBoundingClientRect();
+    school.fish.forEach((fish) => {
+      const bounds = fish.element.getBoundingClientRect();
+      fish.width = bounds.width;
+      fish.height = bounds.height;
+      fish.homeX = bounds.left + bounds.width / 2 - fish.x;
+      fish.homeY = bounds.top + bounds.height / 2 - fish.y;
+    });
+  };
+  const setFishTarget = (school, fish, x, y) => {
+    const minimumX = school.bounds.left + fish.width / 2 + 4;
+    const maximumX = school.bounds.right - fish.width / 2 - 4;
+    const minimumY = school.bounds.top + fish.height / 2 + 4;
+    const maximumY = school.bounds.bottom - fish.height / 2 - 4;
+    const centerX = clamp(fish.homeX + x, minimumX, maximumX);
+    const centerY = clamp(fish.homeY + y, minimumY, maximumY);
+    fish.targetX = centerX - fish.homeX;
+    fish.targetY = centerY - fish.homeY;
+  };
+  const setHomeTargets = (school) => {
+    school.mode = "home";
+    school.scatterUntil = 0;
+    school.fish.forEach((fish) => {
+      fish.targetX = 0;
+      fish.targetY = 0;
+    });
+  };
+  const setScatterTargets = (school, now) => {
+    school.mode = "scatter";
+    school.scatterUntil = now + 360;
+    const speedStrength = clamp((pointer.speed - 420) / 900, 0, 1);
+
+    school.fish.forEach((fish) => {
+      let deltaX = fish.homeX + fish.x - pointer.x;
+      let deltaY = fish.homeY + fish.y - pointer.y;
+      let distance = Math.hypot(deltaX, deltaY);
+      if (distance < 1) {
+        const angle = (fish.index / school.fish.length) * Math.PI * 2;
+        deltaX = Math.cos(angle);
+        deltaY = Math.sin(angle);
+        distance = 1;
+      }
+      const normalX = deltaX / distance;
+      const normalY = deltaY / distance;
+      const push = 22 + speedStrength * 18 + (fish.index % 2) * 3;
+      const spread = (fish.index - (school.fish.length - 1) / 2) * 2.2;
+      setFishTarget(
+        school,
+        fish,
+        normalX * push - normalY * spread,
+        normalY * push + normalX * spread
+      );
+    });
+  };
+  const setApproachTargets = (school) => {
+    school.mode = "approach";
+    school.fish.forEach((fish) => {
+      const deltaX = pointer.x - fish.homeX;
+      const deltaY = pointer.y - fish.homeY;
+      const distance = Math.hypot(deltaX, deltaY) || 1;
+      const normalX = deltaX / distance;
+      const normalY = deltaY / distance;
+      const stoppingDistance = 24 + (fish.index % 3) * 7;
+      const travel = Math.min(30, Math.max(0, distance - stoppingDistance) * 0.28);
+      const lane = (fish.index - (school.fish.length - 1) / 2) * 1.8;
+      setFishTarget(
+        school,
+        fish,
+        normalX * travel - normalY * lane,
+        normalY * travel + normalX * lane
+      );
+    });
+  };
+  const stop = () => {
+    if (frame !== null) window.cancelAnimationFrame(frame);
+    frame = null;
+    lastFrameTime = null;
+  };
+  const reset = () => {
+    pointer.active = false;
+    stop();
+    schools.forEach((school) => {
+      school.nearPointer = false;
+      setHomeTargets(school);
+      school.fish.forEach((fish) => {
+        fish.x = 0;
+        fish.y = 0;
+        writeFishOffset(fish);
+      });
+    });
+  };
+  const updateTargets = (school, now) => {
+    if (!pointer.active || !school.nearPointer) {
+      if (school.mode !== "home") setHomeTargets(school);
+      return false;
+    }
+    if (now < school.scatterUntil) return true;
+    if (now - pointer.lastMoveAt < 180) {
+      school.mode = "waiting";
+      return true;
+    }
+    if (school.mode !== "approach") setApproachTargets(school);
+    return false;
+  };
+  const animate = (now) => {
+    frame = null;
+    if (!canMove()) {
+      reset();
+      return;
+    }
+
+    const elapsed = Math.min((now - (lastFrameTime ?? now - 1000 / 60)) / 1000, 0.05);
+    lastFrameTime = now;
+    let keepMoving = false;
+
+    schools.forEach((school) => {
+      keepMoving = updateTargets(school, now) || keepMoving;
+      const response = school.mode === "scatter" ? 11 : school.mode === "approach" ? 3.4 : 5.8;
+      const progress = 1 - Math.exp(-response * elapsed);
+
+      school.fish.forEach((fish) => {
+        const deltaX = fish.targetX - fish.x;
+        const deltaY = fish.targetY - fish.y;
+        if (Math.abs(deltaX) < 0.05 && Math.abs(deltaY) < 0.05) {
+          fish.x = fish.targetX;
+          fish.y = fish.targetY;
+        } else {
+          fish.x += deltaX * progress;
+          fish.y += deltaY * progress;
+          keepMoving = true;
+        }
+        writeFishOffset(fish);
+      });
+    });
+
+    if (keepMoving) frame = window.requestAnimationFrame(animate);
+    else lastFrameTime = null;
+  };
+  const ensureRunning = () => {
+    if (frame === null) frame = window.requestAnimationFrame(animate);
+  };
+  const regroup = () => {
+    pointer.active = false;
+    schools.forEach((school) => {
+      school.nearPointer = false;
+      setHomeTargets(school);
+    });
+    ensureRunning();
+  };
+  const handlePointerMove = (event) => {
+    if (event.pointerType && event.pointerType !== "mouse") return;
+    if (!canMove()) {
+      reset();
+      return;
+    }
+
+    const now = performance.now();
+    const elapsed = Math.max(16, now - pointer.lastMoveAt);
+    pointer.speed = pointer.active
+      ? (Math.hypot(event.clientX - pointer.x, event.clientY - pointer.y) / elapsed) * 1000
+      : 0;
+    pointer.active = true;
+    pointer.lastMoveAt = now;
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+
+    schools.forEach((school) => {
+      measureSchool(school);
+      school.nearPointer =
+        schoolIsVisible(school.bounds) &&
+        distanceToBounds(pointer.x, pointer.y, school.bounds) <= 72;
+      if (!school.nearPointer) setHomeTargets(school);
+      else if (pointer.speed >= 420) setScatterTargets(school, now);
+      else school.mode = "waiting";
+    });
+    ensureRunning();
+  };
+
+  window.addEventListener("pointermove", handlePointerMove, { passive: true });
+  window.addEventListener("pointerleave", regroup);
+  window.addEventListener("blur", reset);
+  window.addEventListener("scroll", reset, { passive: true });
+  window.addEventListener("resize", reset);
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) reset();
+  });
+  reduceMotion.addEventListener("change", reset);
+  hoverPointer.addEventListener("change", reset);
+};
+
 const moveProfileCartToRoom = async (roomId) => {
   const target = profileCartTargets[roomId];
   if (!profileCavern || !target) return;
@@ -1650,32 +1894,46 @@ const completeCabinProgression = () => {
 const startSkiWind = (phrase) => {
   if (!skiWindLayer || !skiWindToggle || !window.SandboxWind || !parallaxScene) return;
 
-  const mountainStage = document.querySelector(".mountain-stage");
+  const mountainImage = document.querySelector(".mountain-img");
   const topCloud = document.querySelector(".top-cloud");
   const bottomCloud = document.querySelector(".bottom-cloud");
+  const mountainArtworkWidth = 598;
+  const mountainArtworkHeight = 357;
   const ridge = [
-    [0, 0.96],
-    [0.13, 0.77],
-    [0.2, 0.55],
-    [0.23, 0.54],
-    [0.28, 0.38],
-    [0.31, 0.44],
-    [0.36, 0.35],
-    [0.4, 0.15],
-    [0.45, 0.08],
-    [0.49, 0.14],
-    [0.54, 0.36],
-    [0.58, 0.39],
-    [0.59, 0.23],
-    [0.63, 0.17],
-    [0.66, 0.35],
-    [0.71, 0.42],
-    [0.78, 0.68],
-    [0.8, 0.64],
-    [0.84, 0.7],
-    [0.89, 0.86],
-    [0.95, 0.91],
-    [1, 1],
+    [0, 357],
+    [7, 344],
+    [9, 335],
+    [47, 314],
+    [83, 286],
+    [100, 244],
+    [122, 202],
+    [139, 201],
+    [168, 150],
+    [170, 149],
+    [185, 163],
+    [194, 148],
+    [220, 133],
+    [242, 84],
+    [269, 67],
+    [294, 85],
+    [313, 128],
+    [315, 130],
+    [343, 141],
+    [352, 110],
+    [370, 99],
+    [389, 133],
+    [418, 153],
+    [441, 198],
+    [462, 220],
+    [475, 208],
+    [494, 222],
+    [503, 240],
+    [508, 264],
+    [535, 294],
+    [561, 313],
+    [575, 327],
+    [583, 336],
+    [597, 357],
   ];
   let paused = false;
   let frame = null;
@@ -1747,12 +2005,18 @@ const startSkiWind = (phrase) => {
       Math.min(openSkyBottom - 18, visibleTop + window.innerHeight * 0.36)
     );
     const obstacles = [];
-    const mountainBounds = mountainStage?.getBoundingClientRect();
+    const mountainBounds = mountainImage?.getBoundingClientRect();
 
     if (mountainBounds?.width && mountainBounds.height) {
-      const points = ridge.map(([xProgress, yProgress]) => ({
-        x: mountainBounds.left - layerBounds.left + mountainBounds.width * xProgress,
-        y: mountainBounds.top - layerBounds.top + mountainBounds.height * yProgress,
+      const points = ridge.map(([sourceX, sourceY]) => ({
+        x:
+          mountainBounds.left -
+          layerBounds.left +
+          mountainBounds.width * (sourceX / mountainArtworkWidth),
+        y:
+          mountainBounds.top -
+          layerBounds.top +
+          mountainBounds.height * (sourceY / mountainArtworkHeight),
       }));
       for (let index = 1; index < points.length; index += 1) {
         obstacles.push({
@@ -1762,9 +2026,9 @@ const startSkiWind = (phrase) => {
           x2: points[index].x,
           y2: points[index].y,
           oneSided: "above",
-          clearance: 3,
-          snag: index > 17 ? 0.7 : 0.42,
-          curl: index > 17 ? 36 : 24,
+          clearance: 1,
+          snag: index >= ridge.length - 4 ? 0.7 : 0.42,
+          curl: index >= ridge.length - 4 ? 36 : 24,
         });
       }
     }
@@ -2495,6 +2759,7 @@ initProfileCart();
 initProfileGearTidying();
 initProfileLiftDiscovery();
 initAquiferDetails();
+initAquiferFish();
 
 const requestParallaxUpdate = () => {
   if (reduceMotion.matches || parallaxTicking) return;

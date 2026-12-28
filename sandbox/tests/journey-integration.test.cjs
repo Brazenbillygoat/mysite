@@ -566,10 +566,25 @@ const cabinCharacter = createElement(".cabin-character", {
 });
 const skier = createElement(".mountain-skier", { className: "mountain-skier" });
 const skiStatus = createElement(".ski-status", { className: "ski-status" });
+let mountainDisplayLeft = 250;
+let mountainDisplayWidth = 700;
+const mountainRect = () =>
+  rect(
+    mountainDisplayLeft,
+    220 - window.scrollY,
+    mountainDisplayWidth,
+    (mountainDisplayWidth * 357) / 598
+  );
 const mountainStage = createElement(".mountain-stage", {
   className: "mountain-stage",
-  rect: scrollingRect(250, 220, 700, 500),
+  rect: mountainRect,
 });
+const mountainImage = createElement(".mountain-img", {
+  tagName: "img",
+  className: "mountain-img",
+  rect: mountainRect,
+});
+mountainStage.append(mountainImage);
 const routeMarker = new MockElement(document, {
   tagName: "button",
   className: "route-marker",
@@ -599,10 +614,43 @@ const recentRoom = new MockElement(document, {
 });
 const aquiferLeft = new MockElement(document, {
   className: "aquifer-details aquifer-details-left",
+  rect: rect(170, 410, 220, 170),
 });
 const aquiferRight = new MockElement(document, {
   className: "aquifer-details aquifer-details-right",
+  rect: rect(810, 410, 220, 170),
 });
+const createMockFish = (school, className, left, top, width, height) => {
+  let fish;
+  fish = new MockElement(document, {
+    className: `aquifer-cavefish ${className}`,
+    rect: () => {
+      const schoolBounds = school.getBoundingClientRect();
+      const shiftX = Number(fish.style.getPropertyValue("--fish-shift-x").replace("px", "")) || 0;
+      const shiftY = Number(fish.style.getPropertyValue("--fish-shift-y").replace("px", "")) || 0;
+      return rect(
+        schoolBounds.left + schoolBounds.width * left + shiftX,
+        schoolBounds.top + schoolBounds.height * top + shiftY,
+        width,
+        height
+      );
+    },
+  });
+  school.append(fish);
+  return fish;
+};
+const leftFish = [
+  createMockFish(aquiferLeft, "aquifer-fish-one", 0.09, 0.32, 20, 7),
+  createMockFish(aquiferLeft, "aquifer-cavefish-left aquifer-fish-two", 0.48, 0.58, 15, 5),
+  createMockFish(aquiferLeft, "aquifer-fish-three", 0.64, 0.24, 18, 6),
+  createMockFish(aquiferLeft, "aquifer-cavefish-left aquifer-fish-four", 0.25, 0.67, 13, 4),
+];
+const rightFish = [
+  createMockFish(aquiferRight, "aquifer-cavefish-left aquifer-fish-five", 0.08, 0.26, 17, 6),
+  createMockFish(aquiferRight, "aquifer-fish-six", 0.43, 0.65, 14, 5),
+  createMockFish(aquiferRight, "aquifer-cavefish-left aquifer-fish-seven", 0.58, 0.34, 12, 4),
+];
+const allFish = [...leftFish, ...rightFish];
 
 scene.append(
   windLayer,
@@ -712,6 +760,41 @@ const translatedPoint = (element) => {
   );
   return match ? { x: Number(match[1]), y: Number(match[2]) } : null;
 };
+const fishShift = (fish) => ({
+  x: Number(fish.style.getPropertyValue("--fish-shift-x").replace("px", "")) || 0,
+  y: Number(fish.style.getPropertyValue("--fish-shift-y").replace("px", "")) || 0,
+});
+const fishCenter = (fish) => {
+  const bounds = fish.getBoundingClientRect();
+  return { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+};
+const fishShiftDistance = (fish) => {
+  const shift = fishShift(fish);
+  return Math.hypot(shift.x, shift.y);
+};
+const minimumFishDistance = (fish) => {
+  const centers = fish.map(fishCenter);
+  return Math.min(
+    ...centers.flatMap((center, index) =>
+      centers.slice(index + 1).map((other) => Math.hypot(center.x - other.x, center.y - other.y))
+    )
+  );
+};
+const assertWindRidgePoint = (sourceX, sourceY, label) => {
+  const sceneBounds = scene.getBoundingClientRect();
+  const mountainBounds = mountainImage.getBoundingClientRect();
+  const expectedX = mountainBounds.left - sceneBounds.left + mountainBounds.width * (sourceX / 598);
+  const expectedY = mountainBounds.top - sceneBounds.top + mountainBounds.height * (sourceY / 357);
+  const segments = observedWind.lastStep.obstacles.filter(
+    (obstacle) => obstacle.type === "segment"
+  );
+  const matched = segments.some(
+    (segment) =>
+      (Math.abs(segment.x1 - expectedX) < 0.01 && Math.abs(segment.y1 - expectedY) < 0.01) ||
+      (Math.abs(segment.x2 - expectedX) < 0.01 && Math.abs(segment.y2 - expectedY) < 0.01)
+  );
+  assert.equal(matched, true, `${label} should follow the rendered mountain outline`);
+};
 const drainTimers = async () => {
   let idlePasses = 0;
   for (let pass = 0; pass < 40 && idlePasses < 3; pass += 1) {
@@ -763,6 +846,31 @@ const run = async () => {
     windLayer.children.every((glyph) => glyph.style.opacity === "1.000"),
     "obstacle recovery should not fade the whole phrase"
   );
+
+  const ridgeSegments = observedWind.lastStep.obstacles.filter(
+    (obstacle) => obstacle.type === "segment"
+  );
+  assert.equal(ridgeSegments.length, 33, "wind should use every supplied mountain outline segment");
+  assert.ok(
+    ridgeSegments.every((segment) => segment.clearance === 1),
+    "the mountain outline should keep only a small one-pixel clearance"
+  );
+  assertWindRidgePoint(100, 244, "left slope");
+  assertWindRidgePoint(269, 67, "cabin summit");
+  assertWindRidgePoint(352, 110, "right summit");
+  assertWindRidgePoint(494, 222, "lower right slope");
+
+  mountainDisplayLeft = 100;
+  mountainDisplayWidth = 980;
+  window.dispatch("resize");
+  scheduler.runFrame();
+  assertWindRidgePoint(100, 244, "resized left slope");
+  assertWindRidgePoint(269, 67, "resized cabin summit");
+  assertWindRidgePoint(352, 110, "resized right summit");
+  mountainDisplayLeft = 250;
+  mountainDisplayWidth = 700;
+  window.dispatch("resize");
+  scheduler.runFrame();
 
   scrollTo(120);
   scheduler.runFrame();
@@ -1210,8 +1318,13 @@ const run = async () => {
   assert.match(css, /\.aquifer-details \{[\s\S]*?width: 22%;/);
   assert.match(css, /\.aquifer-details \{[\s\S]*?pointer-events: none;/);
   assert.equal([...html.matchAll(/class="aquifer-cavefish\b/g)].length, 7);
-  assert.equal([...html.matchAll(/class="aquifer-rock-shelf"/g)].length, 2);
-  assert.equal([...html.matchAll(/class="aquifer-plant\b/g)].length, 4);
+  assert.equal([...html.matchAll(/class="aquifer-rock-shelf"/g)].length, 0);
+  assert.equal([...html.matchAll(/class="aquifer-plant\b/g)].length, 0);
+  assert.doesNotMatch(css, /aquifer-rock-shelf|aquifer-plant|aquifer-fish-drift/);
+  assert.match(
+    css,
+    /\.aquifer-cavefish \{[\s\S]*?transform: translate3d\(var\(--fish-shift-x\), var\(--fish-shift-y\), 0\)[\s\S]*?scale\(var\(--fish-scale\)\);/
+  );
   assert.equal([...html.matchAll(/class="blue-salamander(?:\s|")/g)].length, 2);
   assert.equal([...html.matchAll(/class="blue-salamander-leg(?:\s|")/g)].length, 8);
   assert.equal([...html.matchAll(/class="blue-salamander-spots"/g)].length, 2);
@@ -1224,7 +1337,138 @@ const run = async () => {
   });
   assert.match(
     css,
-    /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.aquifer-details\.is-visible \.aquifer-plant \{[\s\S]*?animation: none;/
+    /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\.aquifer-details\.is-visible \.aquifer-bubble \{[\s\S]*?animation: none;/
+  );
+
+  assert.ok(allFish.every((fish) => fishShiftDistance(fish) === 0));
+  const idleFrameCount = scheduler.frames.size;
+  const leftHomes = leftFish.map(fishCenter);
+  const rightHomes = rightFish.map(fishCenter);
+  window.dispatch("pointermove", { clientX: 210, clientY: 480, pointerType: "mouse" });
+  scheduler.runFrame(16);
+  const leftPointer = { x: 330, y: 480 };
+  window.dispatch("pointermove", {
+    clientX: leftPointer.x,
+    clientY: leftPointer.y,
+    pointerType: "mouse",
+  });
+  for (let frame = 0; frame < 12; frame += 1) scheduler.runFrame(16);
+  assert.ok(
+    Math.max(...leftFish.map(fishShiftDistance)) > 10,
+    "quick nearby movement should visibly scatter the left school"
+  );
+  assert.ok(
+    leftFish.filter((fish, index) => {
+      const shift = fishShift(fish);
+      return (
+        shift.x * (leftHomes[index].x - leftPointer.x) +
+          shift.y * (leftHomes[index].y - leftPointer.y) >
+        0
+      );
+    }).length >= 3,
+    "left-school fish should scatter away from the moving pointer"
+  );
+  assert.ok(
+    rightFish.every((fish) => fishShiftDistance(fish) < 0.1),
+    "left-school movement should stay local"
+  );
+
+  for (let frame = 0; frame < 60; frame += 1) scheduler.runFrame(16);
+  assert.ok(
+    leftFish.filter((fish, index) => {
+      const shift = fishShift(fish);
+      return (
+        shift.x * (leftPointer.x - leftHomes[index].x) +
+          shift.y * (leftPointer.y - leftHomes[index].y) >
+        0
+      );
+    }).length >= 3,
+    "a still pointer should draw the left school closer"
+  );
+  assert.ok(minimumFishDistance(leftFish) > 12, "the approaching left school should not pile up");
+
+  const rightPointer = { x: 900, y: 480 };
+  window.dispatch("pointermove", {
+    clientX: rightPointer.x,
+    clientY: rightPointer.y,
+    pointerType: "mouse",
+  });
+  for (let frame = 0; frame < 12; frame += 1) scheduler.runFrame(16);
+  assert.ok(
+    Math.max(...rightFish.map(fishShiftDistance)) > 10,
+    "quick nearby movement should visibly scatter the right school"
+  );
+  assert.ok(
+    rightFish.filter((fish, index) => {
+      const shift = fishShift(fish);
+      return (
+        shift.x * (rightHomes[index].x - rightPointer.x) +
+          shift.y * (rightHomes[index].y - rightPointer.y) >
+        0
+      );
+    }).length >= 2,
+    "right-school fish should scatter away from the moving pointer"
+  );
+
+  for (let frame = 0; frame < 60; frame += 1) scheduler.runFrame(16);
+  assert.ok(
+    rightFish.filter((fish, index) => {
+      const shift = fishShift(fish);
+      return (
+        shift.x * (rightPointer.x - rightHomes[index].x) +
+          shift.y * (rightPointer.y - rightHomes[index].y) >
+        0
+      );
+    }).length >= 2,
+    "a still pointer should draw the right school closer"
+  );
+  assert.ok(minimumFishDistance(rightFish) > 12, "the approaching right school should not pile up");
+
+  window.dispatch("pointerleave");
+  for (let frame = 0; frame < 90; frame += 1) scheduler.runFrame(16);
+  assert.ok(
+    allFish.every((fish) => fishShiftDistance(fish) < 0.1),
+    "pointer departure should smoothly regroup both schools"
+  );
+  assert.equal(
+    scheduler.frames.size,
+    idleFrameCount,
+    "settled fish should release their animation frame"
+  );
+
+  reduceMotion.setMatches(true);
+  window.dispatch("pointermove", { clientX: 210, clientY: 480, pointerType: "mouse" });
+  scheduler.runFrame(16);
+  window.dispatch("pointermove", { clientX: 330, clientY: 480, pointerType: "mouse" });
+  for (let frame = 0; frame < 12; frame += 1) scheduler.runFrame(16);
+  assert.ok(
+    allFish.every((fish) => fishShiftDistance(fish) === 0),
+    "reduced motion should keep fish at rest"
+  );
+  reduceMotion.setMatches(false);
+
+  window.innerWidth = 700;
+  window.dispatch("resize");
+  window.dispatch("pointermove", { clientX: 210, clientY: 480, pointerType: "mouse" });
+  scheduler.runFrame(16);
+  window.dispatch("pointermove", { clientX: 330, clientY: 480, pointerType: "mouse" });
+  for (let frame = 0; frame < 12; frame += 1) scheduler.runFrame(16);
+  assert.ok(
+    allFish.every((fish) => fishShiftDistance(fish) === 0),
+    "compact screens should keep hidden fish at rest"
+  );
+  window.innerWidth = 1200;
+  window.dispatch("resize");
+
+  window.dispatch("pointermove", { clientX: 210, clientY: 480, pointerType: "mouse" });
+  scheduler.runFrame(16);
+  window.dispatch("pointermove", { clientX: 330, clientY: 480, pointerType: "mouse" });
+  for (let frame = 0; frame < 12; frame += 1) scheduler.runFrame(16);
+  assert.ok(Math.max(...leftFish.map(fishShiftDistance)) > 10);
+  window.dispatch("scroll");
+  assert.ok(
+    allFish.every((fish) => fishShiftDistance(fish) === 0),
+    "scrolling away should stop and reset fish motion"
   );
 
   const localReferences = [...html.matchAll(/(?:href|src)="([^"]+)"/g)]
