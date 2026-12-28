@@ -2974,39 +2974,41 @@ a:hover {
   width: 100%;
 }
 
-.aquifer-scene {
-  overflow: hidden;
-  position: relative;
-}
-
 .aquifer-details {
-  bottom: 0;
-  left: 0;
+  height: clamp(6rem, 12vw, 10rem);
   overflow: hidden;
   pointer-events: none;
   position: absolute;
-  right: 0;
-  top: 0;
+  top: 1rem;
+  width: 22%;
   z-index: 1;
+}
+
+.aquifer-details-left {
+  left: 2%;
+}
+
+.aquifer-details-right {
+  right: 2%;
 }
 
 .aquifer-light {
   background: linear-gradient(105deg, transparent, rgba(196, 246, 247, 0.18), transparent);
-  height: 18rem;
+  bottom: -10%;
+  height: 120%;
   opacity: 0.45;
   position: absolute;
+  top: -10%;
   transform: rotate(8deg);
-  width: 6vw;
+  width: 70%;
 }
 
-.aquifer-light-left {
-  left: 2%;
-  top: 14%;
+.aquifer-details-left .aquifer-light {
+  left: 5%;
 }
 
-.aquifer-light-right {
-  right: 2%;
-  top: 57%;
+.aquifer-details-right .aquifer-light {
+  right: 5%;
   transform: rotate(-7deg);
 }
 
@@ -3021,26 +3023,21 @@ a:hover {
 }
 
 .aquifer-bubble-one {
-  left: 7%;
-  top: 27%;
+  left: 20%;
+  top: 72%;
 }
 
 .aquifer-bubble-two {
   height: 0.42rem;
-  right: 9%;
-  top: 41%;
+  left: 70%;
+  top: 34%;
   width: 0.42rem;
 }
 
 .aquifer-bubble-three {
-  left: 10%;
-  top: 66%;
-}
-
-.aquifer-bubble-four {
   height: 0.48rem;
-  right: 6%;
-  top: 79%;
+  right: 22%;
+  top: 68%;
   width: 0.48rem;
 }
 
@@ -3064,28 +3061,22 @@ a:hover {
   top: -0.09rem;
 }
 
-.aquifer-cavefish-left {
-  left: 4%;
-  top: 47%;
-}
-
-.aquifer-cavefish-right {
-  right: 5%;
-  top: 70%;
-  transform: scaleX(-1);
+.aquifer-cavefish {
+  left: 12%;
+  top: 48%;
 }
 
 .aquifer-salamander {
-  right: 7%;
-  top: 57%;
-  transform: rotate(9deg) scale(1.15);
+  right: 14%;
+  top: 38%;
+  transform: rotate(9deg) scale(0.92);
 }
 
-.aquifer-details.is-visible .aquifer-light-left {
+.aquifer-details-left.is-visible .aquifer-light {
   animation: aquifer-light-shift-left 9s ease-in-out 1 both;
 }
 
-.aquifer-details.is-visible .aquifer-light-right {
+.aquifer-details-right.is-visible .aquifer-light {
   animation: aquifer-light-shift-right 9s ease-in-out 1 both;
 }
 
@@ -3093,17 +3084,12 @@ a:hover {
   animation: aquifer-bubble-drift 5.8s ease-in-out 2 alternate;
 }
 
-.aquifer-details.is-visible .aquifer-bubble-two,
-.aquifer-details.is-visible .aquifer-bubble-four {
+.aquifer-details.is-visible .aquifer-bubble-two {
   animation-delay: 850ms;
 }
 
-.aquifer-details.is-visible .aquifer-cavefish-left {
+.aquifer-details.is-visible .aquifer-cavefish {
   animation: aquifer-fish-left 8s ease-in-out 1 both;
-}
-
-.aquifer-details.is-visible .aquifer-cavefish-right {
-  animation: aquifer-fish-right 9s ease-in-out 1 both;
 }
 
 .portfolio-description-divide {
@@ -3155,23 +3141,20 @@ a:hover {
   }
 }
 
-@keyframes aquifer-fish-right {
-  55% {
-    transform: scaleX(-1) translateX(5vw) translateY(0.45rem);
-  }
-}
-
 @media (max-width: 760px) {
   .aquifer-light,
   .aquifer-cavefish,
-  .aquifer-bubble-two,
-  .aquifer-bubble-three {
+  .aquifer-bubble-two {
     display: none;
   }
 
+  .aquifer-details {
+    width: 18%;
+  }
+
   .aquifer-salamander {
-    right: 3%;
-    transform: rotate(9deg) scale(0.88);
+    right: 4%;
+    transform: rotate(9deg) scale(0.72);
   }
 }
 

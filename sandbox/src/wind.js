@@ -106,19 +106,16 @@
     const segmentX = obstacle.x2 - obstacle.x1;
     const segmentY = obstacle.y2 - obstacle.y1;
     const lengthSquared = segmentX * segmentX + segmentY * segmentY;
-    const progress = lengthSquared
-      ? clamp(
-          ((point.x - obstacle.x1) * segmentX + (point.y - obstacle.y1) * segmentY) /
-            lengthSquared,
-          0,
-          1
-        )
+    const rawProgress = lengthSquared
+      ? ((point.x - obstacle.x1) * segmentX + (point.y - obstacle.y1) * segmentY) / lengthSquared
       : 0;
+    const progress = clamp(rawProgress, 0, 1);
 
     return {
       x: obstacle.x1 + segmentX * progress,
       y: obstacle.y1 + segmentY * progress,
       progress,
+      rawProgress,
     };
   };
 
@@ -167,8 +164,23 @@
     const radius = getGlyphRadius(glyph) + (obstacle.clearance ?? 2);
 
     if (obstacle.oneSided === "above") {
-      const signedDistance =
-        (glyph.x - nearest.x) * normalX + (glyph.y - nearest.y) * normalY;
+      if (nearest.rawProgress < 0 || nearest.rawProgress > 1) {
+        const deltaX = glyph.x - nearest.x;
+        const deltaY = glyph.y - nearest.y;
+        const distance = Math.hypot(deltaX, deltaY);
+        if (distance >= radius) return;
+        if (distance > 0.001) {
+          normalX = deltaX / distance;
+          normalY = deltaY / distance;
+        }
+        const penetration = radius - distance;
+        glyph.x += normalX * penetration;
+        glyph.y += normalY * penetration;
+        noteEncounter(state, glyph, obstacle, normalX, normalY);
+        return;
+      }
+
+      const signedDistance = (glyph.x - nearest.x) * normalX + (glyph.y - nearest.y) * normalY;
       if (signedDistance >= radius || signedDistance < -radius * 4) return;
       const penetration = radius - signedDistance;
       glyph.x += normalX * penetration;
@@ -232,7 +244,13 @@
 
   const stepWindSimulation = (
     state,
-    { elapsed, baseline = state.baseline, drift = state.drift, obstacles = [], bounds = state.bounds }
+    {
+      elapsed,
+      baseline = state.baseline,
+      drift = state.drift,
+      obstacles = [],
+      bounds = state.bounds,
+    }
   ) => {
     const duration = clamp(elapsed, 0, 0.06);
     const substeps = Math.max(1, Math.ceil(duration / 0.015));
@@ -285,7 +303,8 @@
     }
 
     state.completed = Boolean(
-      state.glyphs.length && state.glyphs[0].x > state.bounds.right + Math.max(60, state.width * 0.08)
+      state.glyphs.length &&
+      state.glyphs[0].x > state.bounds.right + Math.max(60, state.width * 0.08)
     );
     return state;
   };

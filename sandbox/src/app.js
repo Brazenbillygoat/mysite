@@ -39,7 +39,7 @@ const sunStatus = document.querySelector(".sun-status");
 const skyThemeToggle = document.querySelector(".sky-theme-toggle");
 const moonFairyField = document.querySelector(".moon-fairy-field");
 const moonFirefly = document.querySelector(".moon-firefly");
-const aquiferDetails = document.querySelector(".aquifer-details");
+const aquiferDetails = [...document.querySelectorAll(".aquifer-details")];
 const finalSkierRest = document.querySelector(".final-skier-rest");
 const cabinCharacter = document.querySelector(".cabin-character");
 const skier = document.querySelector(".mountain-skier");
@@ -421,21 +421,23 @@ const initProfileLiftDiscovery = () => {
 };
 
 const initAquiferDetails = () => {
-  if (!aquiferDetails) return;
+  if (!aquiferDetails.length) return;
   if (reduceMotion.matches || !("IntersectionObserver" in window)) {
-    aquiferDetails.classList.add("is-visible");
+    aquiferDetails.forEach((details) => details.classList.add("is-visible"));
     return;
   }
 
   const observer = new IntersectionObserver(
-    ([entry]) => {
-      if (!entry.isIntersecting) return;
-      aquiferDetails.classList.add("is-visible");
-      observer.disconnect();
+    (entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        entry.target.classList.add("is-visible");
+        observer.unobserve(entry.target);
+      });
     },
     { rootMargin: "0px 0px -12%", threshold: 0.08 }
   );
-  observer.observe(aquiferDetails);
+  aquiferDetails.forEach((details) => observer.observe(details));
 };
 
 const moveProfileCartToRoom = async (roomId) => {
@@ -1141,6 +1143,8 @@ const tickMoonFairies = (now) => {
     return;
   }
   let captured = false;
+  const pursuitProgress = Math.min(Math.max((elapsed - 1100) / 5600, 0), 1);
+  const pursuitEase = pursuitProgress * pursuitProgress * (3 - 2 * pursuitProgress);
 
   if (mode === "companions" && scenePoint) setMoonFireflyPosition(scenePoint);
 
@@ -1153,7 +1157,7 @@ const tickMoonFairies = (now) => {
     let target = wander;
 
     if (scenePoint && mode === "pursuit") {
-      const home = Math.min(0.72, 0.2 + elapsed / 9000 + (index % 4) * 0.025);
+      const home = Math.min(1, 0.08 + pursuitEase * 0.92 + (index % 4) * 0.012);
       target = {
         x: lerp(wander.x, scenePoint.x, home),
         y: lerp(wander.y, scenePoint.y, home),
@@ -1166,13 +1170,14 @@ const tickMoonFairies = (now) => {
       };
     }
 
-    fairy.vx += (target.x - fairy.x) * delta * (mode === "companions" ? 5.2 : 2.1);
-    fairy.vy += (target.y - fairy.y) * delta * (mode === "companions" ? 5.2 : 2.1);
+    const pull = mode === "companions" ? 5.2 : 2.1 + pursuitEase * 3.4;
+    fairy.vx += (target.x - fairy.x) * delta * pull;
+    fairy.vy += (target.y - fairy.y) * delta * pull;
     const damping = Math.pow(0.86, delta * 60);
     fairy.vx *= damping;
     fairy.vy *= damping;
     const speed = Math.hypot(fairy.vx, fairy.vy);
-    const maxSpeed = mode === "companions" ? 105 : 72 + (index % 4) * 5;
+    const maxSpeed = mode === "companions" ? 105 : 72 + (index % 4) * 5 + pursuitEase * 64;
     if (speed > maxSpeed) {
       fairy.vx = (fairy.vx / speed) * maxSpeed;
       fairy.vy = (fairy.vy / speed) * maxSpeed;
@@ -1602,16 +1607,26 @@ const startSkiWind = (phrase) => {
   };
 
   const measure = () => {
-    const layerBounds = skiWindLayer.getBoundingClientRect();
     const sceneBounds = parallaxScene.getBoundingClientRect();
+    const sceneWidth = Math.max(1, parallaxScene.clientWidth || sceneBounds.width);
+    const sceneHeight = Math.max(1, parallaxScene.clientHeight || sceneBounds.height);
+    const layerBounds = {
+      left: sceneBounds.left,
+      top: sceneBounds.top,
+      width: sceneWidth,
+      height: sceneHeight,
+    };
     const forestBounds = forestLine?.getBoundingClientRect();
     const visibleTop = Math.max(0, -sceneBounds.top);
-    const visibleBottom = Math.min(layerBounds.height, visibleTop + window.innerHeight);
+    const visibleBottom = Math.min(sceneHeight, visibleTop + window.innerHeight);
     const skyEnd = forestBounds
       ? forestBounds.top - layerBounds.top + forestBounds.height * 0.18
-      : layerBounds.height * 0.82;
+      : sceneHeight * 0.82;
     const openSkyBottom = Math.max(96, Math.min(skyEnd - 18, visibleBottom - 18));
-    const baseline = Math.max(78, Math.min(openSkyBottom - 18, visibleTop + window.innerHeight * 0.36));
+    const baseline = Math.max(
+      78,
+      Math.min(openSkyBottom - 18, visibleTop + window.innerHeight * 0.36)
+    );
     const obstacles = [];
     const mountainBounds = mountainStage?.getBoundingClientRect();
 
@@ -1646,7 +1661,8 @@ const startSkiWind = (phrase) => {
           type: "circle",
           x: forestBounds.left - layerBounds.left + forestBounds.width * progress,
           y:
-            forestBounds.top - layerBounds.top +
+            forestBounds.top -
+            layerBounds.top +
             forestBounds.height * (0.16 + ((index * 7) % 4) * 0.055),
           radius: Math.max(16, Math.min(46, forestBounds.width * 0.028)),
           snag: 0.82,
@@ -1656,18 +1672,24 @@ const startSkiWind = (phrase) => {
     }
 
     metrics = {
-      width: Math.max(1, skiWindLayer.clientWidth),
-      height: Math.max(1, skiWindLayer.clientHeight),
+      width: sceneWidth,
+      height: sceneHeight,
       baseline,
       obstacles,
       bounds: {
         top: Math.max(58, visibleTop + 10),
-        right: Math.max(1, skiWindLayer.clientWidth),
+        right: sceneWidth,
         bottom: openSkyBottom,
         left: 0,
       },
-      hasSky: sceneBounds.bottom > 72 && sceneBounds.top < window.innerHeight && openSkyBottom > visibleTop + 72,
-      exitProgress: Math.min(Math.max((visibleTop - skyEnd * 0.58) / Math.max(1, skyEnd * 0.3), 0), 1),
+      hasSky:
+        sceneBounds.bottom > 72 &&
+        sceneBounds.top < window.innerHeight &&
+        openSkyBottom > visibleTop + 72,
+      exitProgress: Math.min(
+        Math.max((visibleTop - skyEnd * 0.58) / Math.max(1, skyEnd * 0.3), 0),
+        1
+      ),
     };
     metricsDirty = false;
 
@@ -1688,9 +1710,13 @@ const startSkiWind = (phrase) => {
           ? Math.atan2(glyph.y - previousGlyph.y, glyph.x - previousGlyph.x)
           : 0;
       const fadeDelay = index / Math.max(1, simulation.glyphs.length - 1);
-      const opacity = Math.min(1, Math.max(0, 1 - metrics.exitProgress * (1.18 - fadeDelay * 0.18)));
+      const opacity = Math.min(
+        1,
+        Math.max(0, 1 - metrics.exitProgress * (1.18 - fadeDelay * 0.18))
+      );
       glyphs[index].style.opacity = opacity.toFixed(3);
-      glyphs[index].style.transform = `translate3d(${glyph.x - glyph.width / 2}px, ${glyph.y}px, 0) rotate(${angle}rad)`;
+      glyphs[index].style.transform =
+        `translate3d(${glyph.x - glyph.width / 2}px, ${glyph.y}px, 0) rotate(${angle}rad)`;
     });
   };
 
@@ -1707,7 +1733,8 @@ const startSkiWind = (phrase) => {
 
     const elapsed = lastTime === null ? 0 : Math.min((now - lastTime) / 1000, 0.06);
     lastTime = now;
-    const drift = Math.min(210, Math.max(105, metrics.width * 0.14)) * (1 - metrics.exitProgress * 0.34);
+    const drift =
+      Math.min(210, Math.max(105, metrics.width * 0.14)) * (1 - metrics.exitProgress * 0.34);
     window.SandboxWind.stepWindSimulation(simulation, {
       elapsed,
       baseline: metrics.baseline + metrics.exitProgress * 18,
@@ -1735,7 +1762,8 @@ const startSkiWind = (phrase) => {
   };
 
   const ensureRunning = () => {
-    if (frame !== null || paused || reduceMotion.matches || document.hidden || !sceneVisible) return;
+    if (frame !== null || paused || reduceMotion.matches || document.hidden || !sceneVisible)
+      return;
     frame = window.requestAnimationFrame(advance);
   };
 
@@ -1764,8 +1792,10 @@ const startSkiWind = (phrase) => {
     skiWindToggle.hidden = reduceMotion.matches;
     skiWindToggle.textContent = moving ? "Pause wind" : "Resume wind";
     skiWindToggle.setAttribute("aria-pressed", String(paused));
-    if (moving) ensureRunning();
-    else {
+    if (moving) {
+      metricsDirty = true;
+      ensureRunning();
+    } else {
       skiWindLayer.hidden = true;
       stop();
     }
@@ -1776,10 +1806,14 @@ const startSkiWind = (phrase) => {
     sync();
   });
   reduceMotion.addEventListener("change", sync);
-  window.addEventListener("scroll", () => {
-    metricsDirty = true;
-    ensureRunning();
-  }, { passive: true });
+  window.addEventListener(
+    "scroll",
+    () => {
+      metricsDirty = true;
+      ensureRunning();
+    },
+    { passive: true }
+  );
   window.addEventListener("resize", () => {
     metricsDirty = true;
     ensureRunning();
