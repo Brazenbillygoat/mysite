@@ -59,6 +59,16 @@
           <li class="nav-item">
             <button class="nav-link ski-wind-toggle" type="button" hidden>Pause wind</button>
           </li>
+          <li class="nav-item">
+            <button
+              class="nav-link sky-theme-toggle"
+              type="button"
+              aria-label="Switch Sandbox to night"
+              aria-pressed="false"
+            >
+              Nightfall
+            </button>
+          </li>
         </ul>
         <div class="contact-links">
           <a id="github-logo" href="https://github.com/Brazenbillygoat" target="_blank"
@@ -72,6 +82,9 @@
     </nav>
 
     <div class="top-container" id="top">
+      <div class="ski-wind-flight" aria-hidden="true" hidden></div>
+      <div class="moon-fairy-field" aria-hidden="true" hidden></div>
+      <span class="moon-firefly" aria-hidden="true" hidden></span>
       <div
         class="scene-layer sun-character"
         data-x-start="0"
@@ -324,15 +337,27 @@
             <span class="profile-mine-cart-wheel profile-mine-cart-wheel-right"></span>
           </span>
 
-          <aside class="profile-shaft" aria-label="Profile mine lift">
+          <button
+            class="profile-shaft"
+            type="button"
+            aria-label="Lower the mine lift into darkness"
+            aria-describedby="profile-lift-status"
+          >
             <span class="profile-shaft-beam profile-shaft-beam-left" aria-hidden="true"></span>
             <span class="profile-shaft-beam profile-shaft-beam-right" aria-hidden="true"></span>
             <span class="profile-shaft-cable" aria-hidden="true"></span>
-            <span class="profile-lift-car" aria-hidden="true"></span>
+            <span class="profile-lift-car" aria-hidden="true">
+              <span class="profile-lift-drip profile-lift-drip-one"></span>
+              <span class="profile-lift-drip profile-lift-drip-two"></span>
+              <span class="blue-salamander profile-lift-salamander">
+                <span class="blue-salamander-eye"></span>
+              </span>
+            </span>
             <span class="profile-info-booth" aria-hidden="true">
               <span class="profile-info-booth-light"></span>
             </span>
-          </aside>
+          </button>
+          <span id="profile-lift-status" class="sr-only" role="status"></span>
 
           <article
             class="profile-room profile-room-hello"
@@ -745,7 +770,21 @@
         <hr class="my-work-hr" />
         <h2 class="work-section-title">My Work</h2>
         <hr class="my-work-hr" />
-        <div class="project">
+        <div class="aquifer-scene">
+          <div class="aquifer-details" aria-hidden="true">
+            <span class="aquifer-light aquifer-light-left"></span>
+            <span class="aquifer-light aquifer-light-right"></span>
+            <span class="aquifer-bubble aquifer-bubble-one"></span>
+            <span class="aquifer-bubble aquifer-bubble-two"></span>
+            <span class="aquifer-bubble aquifer-bubble-three"></span>
+            <span class="aquifer-bubble aquifer-bubble-four"></span>
+            <span class="aquifer-cavefish aquifer-cavefish-left"></span>
+            <span class="aquifer-cavefish aquifer-cavefish-right"></span>
+            <span class="blue-salamander aquifer-salamander">
+              <span class="blue-salamander-eye"></span>
+            </span>
+          </div>
+          <div class="project">
           <a
             class="popup project-presentation-link"
             href="https://www.youtube.com/watch?v=X2MY4EMXBnY"
@@ -780,7 +819,7 @@
           </ul>
         </div>
 
-        <div class="project">
+          <div class="project">
           <a
             class="popup project-presentation-link"
             href="https://www.youtube.com/watch?v=wdIBMDcOk6o"
@@ -816,7 +855,7 @@
           </ul>
         </div>
 
-        <div class="project">
+          <div class="project">
           <a
             class="popup project-presentation-link"
             href="https://www.youtube.com/watch?v=uhNcH-GwcW0"
@@ -860,6 +899,7 @@
             <li>Bcrypt</li>
             <li>Custom Built API</li>
           </ul>
+          </div>
         </div>
 
         <div id="contact-me" class="contact-me">
@@ -1020,12 +1060,12 @@
       <p>Hyrum Butler</p>
     </div>
 
-    <div class="ski-wind-flight" aria-hidden="true" hidden></div>
-
     <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.9/umd/popper.min.js"></script>
     <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/js/bootstrap.min.js"></script>
     <script src="src/jquery.magnific-popup.min.js"></script>
+    <script src="src/journey-state.js"></script>
+    <script src="src/wind.js"></script>
     <script src="src/app.js"></script>
   </body>
 </html>

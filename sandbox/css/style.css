@@ -151,20 +151,22 @@ a:hover {
   opacity: 0.84;
   overflow: hidden;
   pointer-events: none;
-  position: fixed;
-  z-index: 7;
+  position: absolute;
+  z-index: 0;
 }
 
 .ski-wind-flight span {
   left: 0;
   paint-order: stroke fill;
   position: absolute;
-  top: -0.5em;
+  top: 0;
   white-space: pre;
   -webkit-text-stroke: 0.12em #fff9ed;
+  will-change: transform;
 }
 
-.navbar-dark .navbar-nav .ski-wind-toggle {
+.navbar-dark .navbar-nav .ski-wind-toggle,
+.navbar-dark .navbar-nav .sky-theme-toggle {
   background: #18352a;
   border: 0;
   border-radius: 999px;
@@ -176,11 +178,33 @@ a:hover {
   padding: 0.45rem 0.8rem;
 }
 
+.navbar-dark .navbar-nav .sky-theme-toggle {
+  margin-left: 0.35rem;
+}
+
+.sky-theme-toggle::before {
+  background: #ffd978;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #fff9ed80;
+  content: "";
+  display: inline-block;
+  height: 0.65rem;
+  margin-right: 0.4rem;
+  vertical-align: -0.04rem;
+  width: 0.65rem;
+}
+
+.sky-theme-toggle[aria-pressed="true"]::before {
+  background: #e8e9f3;
+  box-shadow: 0 0 0.55rem #b4c9ff;
+}
+
 .ski-wind-toggle[hidden] {
   display: none;
 }
 
-.ski-wind-toggle:focus-visible {
+.ski-wind-toggle:focus-visible,
+.sky-theme-toggle:focus-visible {
   outline: 2px solid #fff9ed;
   outline-offset: 2px;
 }
@@ -302,22 +326,28 @@ a:hover {
 .top-container.is-sun-night {
   background:
     radial-gradient(circle at 12% 21%, #fff7db 1px, transparent 2px),
+    radial-gradient(circle at 19% 39%, #b7d5ed 1px, transparent 2px),
     radial-gradient(circle at 31% 14%, #fff7db 1px, transparent 2px),
     radial-gradient(circle at 44% 33%, #b7d5ed 1px, transparent 2px),
+    radial-gradient(circle at 53% 8%, #fff7db 1px, transparent 2px),
     radial-gradient(circle at 62% 17%, #fff7db 1px, transparent 2px),
+    radial-gradient(circle at 72% 40%, #fff7db 1px, transparent 2px),
     radial-gradient(circle at 82% 29%, #b7d5ed 1px, transparent 2px),
     radial-gradient(circle at 91% 12%, #fff7db 1px, transparent 2px),
     linear-gradient(180deg, #101b40, #22335d 58%, #48617b);
 }
 
 .is-sun-night .top-cloud,
-.is-sun-night .bottom-cloud,
-.is-sun-night .mountain-img {
+.is-sun-night .bottom-cloud {
   filter: brightness(0.63) saturate(0.75);
 }
 
+.is-sun-night .mountain-img {
+  filter: brightness(0.58) saturate(0.68) hue-rotate(8deg) drop-shadow(0 -5px 12px #b4c9ff24);
+}
+
 .is-sun-night .sun-character {
-  cursor: default;
+  cursor: pointer;
 }
 
 .is-sun-night .sun-img {
@@ -334,12 +364,173 @@ a:hover {
   content: "";
   inset: 10%;
   position: absolute;
+  transition:
+    filter 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.is-sun-night .sun-character .sun-face {
+  opacity: 0;
+}
+
+.is-sun-night .sun-character.is-moon-awakened .sun-face {
+  opacity: 1;
+}
+
+.is-sun-night .sun-character[data-moon-pokes="2"] .sun-mouth,
+.is-sun-night .sun-character[data-moon-pokes="3"] .sun-mouth,
+.is-sun-night .sun-character[data-moon-pokes="4"] .sun-mouth {
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+  border-top: 3px solid #4c526d;
+}
+
+.is-sun-night .sun-character[data-moon-pokes="3"]::before {
+  filter: brightness(0.92) saturate(0.82);
+}
+
+.is-sun-night .sun-character[data-moon-pokes="4"]::before,
+.is-sun-night .sun-character.is-moon-angry::before {
+  box-shadow: 0 0 32px #9eb8ffb8;
+  filter: brightness(0.8) saturate(0.7);
+}
+
+.is-sun-night .sun-character.is-moon-angry .sun-eye {
+  height: 22%;
+  top: 6%;
+}
+
+.is-sun-night .sun-character.is-moon-angry .sun-eye::before {
+  background: #4c526d;
+  border-radius: 4px;
+  content: "";
+  height: 38%;
+  left: -21%;
+  position: absolute;
+  top: -46%;
+  width: 142%;
+  z-index: 1;
+}
+
+.is-sun-night .sun-character.is-moon-angry .sun-eye-left::before {
+  transform: rotate(25deg);
+}
+
+.is-sun-night .sun-character.is-moon-angry .sun-eye-right::before {
+  transform: rotate(-25deg);
+}
+
+.is-sun-night .sun-character.is-moon-angry .sun-mouth {
+  background: linear-gradient(#eef0ff 0 29%, #34384e 30%);
+  border: 2px solid #4c526d;
+  border-radius: 55% 55% 24% 24%;
+  bottom: 16%;
+  height: 32%;
+  width: 51%;
+}
+
+.is-sun-night .cabin-character.is-lit .cabin-window,
+.is-sun-night .cabin-character.is-activated .cabin-window,
+.is-sun-night .supplies-cabin-window {
+  fill: #ffbe55;
+  filter: drop-shadow(0 0 7px #ffb43c);
+}
+
+.moon-fairy-field {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+}
+
+.moon-fairy {
+  background: #e7f5ff;
+  border-radius: 50% 50% 45% 45%;
+  box-shadow:
+    0 0 5px #c8e6ff,
+    0 0 12px #9fc9ff8f;
+  height: 7px;
+  left: 0;
+  position: absolute;
+  top: 0;
+  width: 4px;
+  will-change: transform;
+}
+
+.moon-fairy::before,
+.moon-fairy::after {
+  background: #dff8ffb8;
+  border: 1px solid #f8fdff;
+  border-radius: 70% 20% 70% 20%;
+  content: "";
+  height: 5px;
+  position: absolute;
+  top: 0;
+  transform-origin: 100% 50%;
+  width: 6px;
+}
+
+.moon-fairy::before {
+  right: 2px;
+  transform: rotate(22deg);
+}
+
+.moon-fairy::after {
+  left: 2px;
+  transform: scaleX(-1) rotate(22deg);
+}
+
+.moon-fairy-field:not(.is-static) .moon-fairy::before {
+  animation: moon-fairy-wing-left 480ms ease-in-out infinite alternate;
+}
+
+.moon-fairy-field:not(.is-static) .moon-fairy::after {
+  animation: moon-fairy-wing-right 530ms ease-in-out infinite alternate;
+}
+
+.moon-firefly {
+  background: #fff4a6;
+  border: 1px solid #fffbd6;
+  border-radius: 50%;
+  box-shadow:
+    0 0 7px #fff7a8,
+    0 0 17px #d9ff7bb3;
+  height: 8px;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 8px;
+  z-index: 3;
+}
+
+.top-container.is-firefly-cursor {
+  cursor: none;
+}
+
+@keyframes moon-fairy-wing-left {
+  to {
+    transform: rotate(58deg) scaleX(0.72);
+  }
+}
+
+@keyframes moon-fairy-wing-right {
+  to {
+    transform: scaleX(-1) rotate(58deg) scaleX(0.72);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sun-face,
   .sun-eye {
     transition: none;
+  }
+
+  .moon-fairy::before,
+  .moon-fairy::after {
+    animation: none !important;
   }
 }
 
@@ -1743,6 +1934,7 @@ a:hover {
   --shaft-beam-base: #51331f;
 
   align-self: stretch;
+  appearance: none;
   background: linear-gradient(
     90deg,
     rgba(28, 20, 15, 0.7),
@@ -1751,11 +1943,26 @@ a:hover {
   );
   border-left: 0.45rem solid rgba(37, 24, 16, 0.9);
   border-right: 0.45rem solid rgba(37, 24, 16, 0.9);
+  border-bottom: 0;
+  border-top: 0;
   box-shadow: inset 0 0 2rem rgba(0, 0, 0, 0.45);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
   grid-area: shaft;
+  padding: 0;
   position: relative;
   top: -5.75rem;
   z-index: 3;
+}
+
+.profile-shaft:focus-visible {
+  outline: 2px solid #ffd989;
+  outline-offset: 4px;
+}
+
+.profile-shaft[aria-disabled="true"] {
+  cursor: wait;
 }
 
 .profile-shaft-beam,
@@ -1801,6 +2008,22 @@ a:hover {
   width: 5rem;
 }
 
+.profile-cavern.is-profile-lift-descending .profile-lift-car {
+  filter: brightness(0.46);
+  top: 108%;
+  transition:
+    top 1200ms cubic-bezier(0.42, 0, 0.75, 0.38),
+    filter 900ms ease;
+}
+
+.profile-cavern.is-profile-lift-returning .profile-lift-car {
+  filter: brightness(1);
+  top: var(--profile-lift-y);
+  transition:
+    top 1400ms cubic-bezier(0.22, 0.75, 0.28, 1),
+    filter 500ms ease;
+}
+
 .profile-cavern.is-profile-cart-moving .profile-lift-car {
   box-shadow: 0 0 1.1rem rgba(255, 213, 119, 0.18);
 }
@@ -1826,6 +2049,96 @@ a:hover {
   width: 0.9rem;
 }
 
+.profile-shaft:hover .profile-info-booth-light,
+.profile-shaft:focus-visible .profile-info-booth-light {
+  box-shadow:
+    0 0 1.5rem rgba(255, 213, 119, 0.9),
+    0 0 2.6rem rgba(123, 196, 255, 0.34);
+}
+
+.profile-lift-drip {
+  background: #69bde2;
+  border-radius: 50% 50% 55% 55%;
+  bottom: -0.45rem;
+  height: 0.42rem;
+  opacity: 0;
+  position: absolute;
+  width: 0.28rem;
+}
+
+.profile-lift-drip-one {
+  left: 1rem;
+}
+
+.profile-lift-drip-two {
+  right: 0.8rem;
+}
+
+.profile-cavern.is-profile-lift-wet .profile-lift-drip {
+  animation: profile-lift-drip 900ms ease-in 4;
+}
+
+.profile-cavern.is-profile-lift-wet .profile-lift-drip-two {
+  animation-delay: 280ms;
+}
+
+.blue-salamander {
+  background: #3f9ac7;
+  border: 1px solid #174d70;
+  border-radius: 60% 45% 50% 55%;
+  display: block;
+  height: 0.55rem;
+  position: absolute;
+  width: 1.45rem;
+}
+
+.blue-salamander::before {
+  border-bottom: 0.18rem solid #3f9ac7;
+  border-radius: 50%;
+  content: "";
+  height: 0.5rem;
+  position: absolute;
+  right: -0.8rem;
+  top: 0.05rem;
+  transform: rotate(12deg);
+  width: 1rem;
+}
+
+.blue-salamander::after {
+  background:
+    linear-gradient(30deg, transparent 42%, #2a78a6 43% 57%, transparent 58%) 0 0 / 50% 100%,
+    linear-gradient(-30deg, transparent 42%, #2a78a6 43% 57%, transparent 58%) 100% 0 / 50% 100%;
+  background-repeat: no-repeat;
+  content: "";
+  height: 0.65rem;
+  left: 0.2rem;
+  position: absolute;
+  top: 0.2rem;
+  width: 1.1rem;
+}
+
+.blue-salamander-eye {
+  background: #071c29;
+  border-radius: 50%;
+  height: 0.12rem;
+  left: 0.2rem;
+  position: absolute;
+  top: 0.12rem;
+  width: 0.12rem;
+}
+
+.profile-lift-salamander {
+  left: 1.55rem;
+  opacity: 0;
+  top: -0.62rem;
+  transform: rotate(-3deg);
+  transition: opacity 220ms ease;
+}
+
+.profile-cavern.has-profile-salamander .profile-lift-salamander {
+  opacity: 1;
+}
+
 /* PROFILE SCENE: ROOMS */
 
 .profile-room {
@@ -1845,7 +2158,7 @@ a:hover {
     border-color 180ms ease,
     box-shadow 180ms ease,
     transform 180ms ease;
-  z-index: 2;
+  z-index: 5;
 }
 
 .profile-room:hover,
@@ -1995,6 +2308,22 @@ a:hover {
 
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes profile-lift-drip {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+
+  24% {
+    opacity: 0.82;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(1.2rem) scale(1);
   }
 }
 
@@ -2409,6 +2738,16 @@ a:hover {
   .hello-gear-icon {
     transition-duration: 180ms;
   }
+
+  .profile-lift-car,
+  .profile-lift-salamander {
+    transition: none;
+  }
+
+  .profile-cavern.is-profile-lift-wet .profile-lift-drip {
+    animation: none;
+    opacity: 0.72;
+  }
 }
 
 @media (max-width: 1200px) {
@@ -2614,6 +2953,8 @@ a:hover {
   display: inline-block;
   margin-bottom: 10px;
   width: 25%;
+  position: relative;
+  z-index: 2;
 }
 
 .work-section-title {
@@ -2622,12 +2963,147 @@ a:hover {
   margin-left: 5rem;
   margin-right: 5rem;
   padding-bottom: 2rem;
+  position: relative;
+  z-index: 2;
 }
 
 .portfolio {
   display: inline-block;
   padding-top: 50px;
   text-align: center;
+  width: 100%;
+}
+
+.aquifer-scene {
+  overflow: hidden;
+  position: relative;
+}
+
+.aquifer-details {
+  bottom: 0;
+  left: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  right: 0;
+  top: 0;
+  z-index: 1;
+}
+
+.aquifer-light {
+  background: linear-gradient(105deg, transparent, rgba(196, 246, 247, 0.18), transparent);
+  height: 18rem;
+  opacity: 0.45;
+  position: absolute;
+  transform: rotate(8deg);
+  width: 6vw;
+}
+
+.aquifer-light-left {
+  left: 2%;
+  top: 14%;
+}
+
+.aquifer-light-right {
+  right: 2%;
+  top: 57%;
+  transform: rotate(-7deg);
+}
+
+.aquifer-bubble {
+  border: 1px solid rgba(225, 255, 255, 0.64);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0.35rem rgba(255, 255, 255, 0.18);
+  height: 0.65rem;
+  opacity: 0.48;
+  position: absolute;
+  width: 0.65rem;
+}
+
+.aquifer-bubble-one {
+  left: 7%;
+  top: 27%;
+}
+
+.aquifer-bubble-two {
+  height: 0.42rem;
+  right: 9%;
+  top: 41%;
+  width: 0.42rem;
+}
+
+.aquifer-bubble-three {
+  left: 10%;
+  top: 66%;
+}
+
+.aquifer-bubble-four {
+  height: 0.48rem;
+  right: 6%;
+  top: 79%;
+  width: 0.48rem;
+}
+
+.aquifer-cavefish {
+  background: #85a8a2;
+  border-radius: 60% 45% 45% 60%;
+  box-shadow: 0 0 0.4rem rgba(190, 244, 241, 0.28);
+  height: 0.42rem;
+  opacity: 0.55;
+  position: absolute;
+  width: 1.25rem;
+}
+
+.aquifer-cavefish::after {
+  border-bottom: 0.3rem solid transparent;
+  border-right: 0.45rem solid #85a8a2;
+  border-top: 0.3rem solid transparent;
+  content: "";
+  left: -0.35rem;
+  position: absolute;
+  top: -0.09rem;
+}
+
+.aquifer-cavefish-left {
+  left: 4%;
+  top: 47%;
+}
+
+.aquifer-cavefish-right {
+  right: 5%;
+  top: 70%;
+  transform: scaleX(-1);
+}
+
+.aquifer-salamander {
+  right: 7%;
+  top: 57%;
+  transform: rotate(9deg) scale(1.15);
+}
+
+.aquifer-details.is-visible .aquifer-light-left {
+  animation: aquifer-light-shift-left 9s ease-in-out 1 both;
+}
+
+.aquifer-details.is-visible .aquifer-light-right {
+  animation: aquifer-light-shift-right 9s ease-in-out 1 both;
+}
+
+.aquifer-details.is-visible .aquifer-bubble {
+  animation: aquifer-bubble-drift 5.8s ease-in-out 2 alternate;
+}
+
+.aquifer-details.is-visible .aquifer-bubble-two,
+.aquifer-details.is-visible .aquifer-bubble-four {
+  animation-delay: 850ms;
+}
+
+.aquifer-details.is-visible .aquifer-cavefish-left {
+  animation: aquifer-fish-left 8s ease-in-out 1 both;
+}
+
+.aquifer-details.is-visible .aquifer-cavefish-right {
+  animation: aquifer-fish-right 9s ease-in-out 1 both;
 }
 
 .portfolio-description-divide {
@@ -2646,9 +3122,65 @@ a:hover {
   font-weight: bold;
   min-height: 200px;
   margin: 5% 15% 5%;
-  /* position: relative; */
+  position: relative;
   text-align: center;
   width: 70%;
+  z-index: 2;
+}
+
+@keyframes aquifer-light-shift-left {
+  50% {
+    opacity: 0.68;
+    transform: translateX(2.5vw) rotate(5deg);
+  }
+}
+
+@keyframes aquifer-light-shift-right {
+  50% {
+    opacity: 0.65;
+    transform: translateX(-2.5vw) rotate(-4deg);
+  }
+}
+
+@keyframes aquifer-bubble-drift {
+  to {
+    opacity: 0.2;
+    transform: translate(0.35rem, -2.2rem);
+  }
+}
+
+@keyframes aquifer-fish-left {
+  55% {
+    transform: translateX(5vw) translateY(-0.5rem);
+  }
+}
+
+@keyframes aquifer-fish-right {
+  55% {
+    transform: scaleX(-1) translateX(5vw) translateY(0.45rem);
+  }
+}
+
+@media (max-width: 760px) {
+  .aquifer-light,
+  .aquifer-cavefish,
+  .aquifer-bubble-two,
+  .aquifer-bubble-three {
+    display: none;
+  }
+
+  .aquifer-salamander {
+    right: 3%;
+    transform: rotate(9deg) scale(0.88);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aquifer-details.is-visible .aquifer-light,
+  .aquifer-details.is-visible .aquifer-bubble,
+  .aquifer-details.is-visible .aquifer-cavefish {
+    animation: none;
+  }
 }
 
 .project-image {
