@@ -2534,9 +2534,11 @@ if (parallaxScene && parallaxLayers.length) {
     parallaxScene.addEventListener("click", handleSunSceneClick);
     sunCharacter.addEventListener("keydown", handleSunKeydown);
     parallaxScene.addEventListener("pointermove", trackSunPointer);
-    parallaxScene.addEventListener("pointerleave", () => {
+    parallaxScene.addEventListener("pointerleave", (event) => {
       clearSunVolley();
-      if (journeyState.fairies.mode !== "idle") cancelMoonFairies({ announce: true });
+      if (journeyState.fairies.mode !== "idle" && !skiWindToggle?.contains(event.relatedTarget)) {
+        cancelMoonFairies({ announce: true });
+      }
       if (parallaxScene.classList.contains("is-sun-toasted")) sunToast.hidden = true;
     });
     document.addEventListener("visibilitychange", () => {

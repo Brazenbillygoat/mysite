@@ -935,12 +935,19 @@ const run = async () => {
     firstFairy,
     "active pursuit should ignore repeated launch"
   );
+  scene.dispatch("pointerleave", { relatedTarget: windToggle });
   windToggle.dispatch("click");
   scheduler.runFrame();
   assert.equal(
+    moonFairyField.hidden,
+    false,
+    "leaving for the wind control should preserve pursuit"
+  );
+  assert.equal(moonFairyField.children[0], firstFairy);
+  assert.equal(
     sunCharacter.classList.contains("is-moon-angry"),
     true,
-    "pausing wind should not interrupt the moon chase"
+    "pointer exit plus pausing wind should not interrupt the moon chase"
   );
   windToggle.dispatch("click");
   const dodgePoints = [
