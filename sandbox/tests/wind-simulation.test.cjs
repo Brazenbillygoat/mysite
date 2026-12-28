@@ -35,12 +35,21 @@ const peak = {
   snag: 0.72,
   curl: 38,
 };
-runSteps(collisionState, 150, { baseline: 170, drift: 145, obstacles: [peak] });
+let maximumPeakDeflection = 0;
+for (let frame = 0; frame < 150; frame += 1) {
+  stepWindSimulation(collisionState, {
+    elapsed: 1 / 60,
+    baseline: 170,
+    drift: 145,
+    obstacles: [peak],
+  });
+  maximumPeakDeflection = Math.max(
+    maximumPeakDeflection,
+    ...collisionState.glyphs.map((glyph) => Math.abs(glyph.y - 170))
+  );
+}
 assert.ok(collisionState.encounters > 0, "peak should catch at least one glyph");
-assert.ok(
-  collisionState.glyphs.some((glyph) => Math.abs(glyph.y - 170) > 15),
-  "a caught glyph should visibly deflect"
-);
+assert.ok(maximumPeakDeflection > 15, "a caught glyph should visibly deflect");
 
 const encountersAfterPeak = collisionState.encounters;
 runSteps(collisionState, 240, { baseline: 170, drift: 145, obstacles: [] });
@@ -328,6 +337,9 @@ let maximumLargeMoonMeanStep = -Infinity;
 let maximumLargeMoonGlyphStep = 0;
 let maximumEscapingGlyphs = 0;
 let largeMoonOrderInversions = 0;
+let minimumLargeMoonDistance = Infinity;
+let maximumLargeMoonInside = 0;
+let maximumLargeMoonVerticalGap = 0;
 for (let frame = 0; frame < 30 * 60; frame += 1) {
   const previousGlyphXs = largeMoonState.glyphs.map((glyph) => glyph.x);
   stepWindSimulation(largeMoonState, {
@@ -337,6 +349,20 @@ for (let frame = 0; frame < 30 * 60; frame += 1) {
     obstacles: [largeMoon],
     bounds: { left: 0, top: 58, right: 1200, bottom: 782 },
   });
+  const distances = largeMoonState.glyphs.map((glyph) =>
+    Math.hypot(glyph.x - largeMoon.x, glyph.y - largeMoon.y)
+  );
+  minimumLargeMoonDistance = Math.min(minimumLargeMoonDistance, ...distances);
+  maximumLargeMoonInside = Math.max(
+    maximumLargeMoonInside,
+    distances.filter((distance) => distance < largeMoon.radius).length
+  );
+  maximumLargeMoonVerticalGap = Math.max(
+    maximumLargeMoonVerticalGap,
+    ...largeMoonState.glyphs
+      .slice(1)
+      .map((glyph, index) => Math.abs(glyph.y - largeMoonState.glyphs[index].y))
+  );
   largeMoonDeflection = Math.max(
     largeMoonDeflection,
     ...largeMoonState.glyphs.map((glyph) => Math.abs(glyph.y - 280))
@@ -375,6 +401,15 @@ assert.ok(largeMoonState.encounters > 0, "a large moon should still catch the ph
 assert.ok(largeMoonDeflection > 20, "a large moon should visibly curl the phrase");
 assert.ok(largeMoonState.recoveryEvents > 0, "a large moon should exercise recovery");
 assert.ok(
+  minimumLargeMoonDistance >= largeMoon.radius,
+  "letter centers should steer around the opaque moon disk"
+);
+assert.equal(maximumLargeMoonInside, 0, "the moon should never hide letter centers");
+assert.ok(
+  maximumLargeMoonVerticalGap < 35,
+  "adjacent letters should follow one coherent arc around the moon"
+);
+assert.ok(
   minimumLargeMoonMeanStep > 0,
   "the phrase should keep moving forward through a large moon"
 );
@@ -390,3 +425,110 @@ assert.ok(
   "the whole phrase should clear a large moon"
 );
 assert.ok(largeMoonSpan < 400, "a large moon should not leave individual letters behind");
+
+const constrainedWidth = 1366;
+const constrainedHeight = 768;
+const constrainedScrollOffset = constrainedHeight * 0.25;
+const constrainedBaseline = constrainedScrollOffset + 168;
+const constrainedDrift = Math.min(constrainedWidth * 0.14, 210);
+const constrainedBounds = {
+  left: 0,
+  top: constrainedScrollOffset + 33,
+  right: constrainedWidth,
+  bottom: 445,
+};
+const constrainedMoon = {
+  type: "circle",
+  x: 520,
+  y: constrainedBaseline,
+  radius: 92,
+  snag: 0.36,
+  curl: 28,
+};
+const constrainedMoonState = createWindSimulation({
+  glyphWidths: Array(21).fill(10),
+  width: constrainedWidth,
+  height: constrainedHeight,
+  baseline: constrainedBaseline,
+  drift: constrainedDrift,
+});
+let constrainedCompletedAt = null;
+let constrainedMinimumDistance = Infinity;
+let constrainedMaximumInside = 0;
+let constrainedMaximumVerticalGap = 0;
+let constrainedMinimumMeanStep = Infinity;
+let constrainedWrongSideFrames = 0;
+let previousConstrainedMean =
+  constrainedMoonState.glyphs.reduce((total, glyph) => total + glyph.x, 0) /
+  constrainedMoonState.glyphs.length;
+
+assert.ok(
+  constrainedMoon.y - constrainedMoon.radius - 5 >= constrainedBounds.top + 5,
+  "the constrained fixture should leave room above the moon"
+);
+assert.ok(
+  constrainedMoon.y + constrainedMoon.radius + 5 > constrainedBounds.bottom - 5,
+  "the constrained fixture should leave no route below the moon"
+);
+
+for (let frame = 0; frame < 20 * 60; frame += 1) {
+  stepWindSimulation(constrainedMoonState, {
+    elapsed: 1 / 60,
+    baseline: constrainedBaseline,
+    drift: constrainedDrift,
+    obstacles: [constrainedMoon],
+    bounds: constrainedBounds,
+  });
+  const distances = constrainedMoonState.glyphs.map((glyph) =>
+    Math.hypot(glyph.x - constrainedMoon.x, glyph.y - constrainedMoon.y)
+  );
+  constrainedMinimumDistance = Math.min(constrainedMinimumDistance, ...distances);
+  constrainedMaximumInside = Math.max(
+    constrainedMaximumInside,
+    distances.filter((distance) => distance < constrainedMoon.radius).length
+  );
+  constrainedMaximumVerticalGap = Math.max(
+    constrainedMaximumVerticalGap,
+    ...constrainedMoonState.glyphs
+      .slice(1)
+      .map((glyph, index) => Math.abs(glyph.y - constrainedMoonState.glyphs[index].y))
+  );
+  if (
+    constrainedMoonState.glyphs.some(
+      (glyph) =>
+        Math.abs(glyph.x - constrainedMoon.x) < constrainedMoon.radius &&
+        glyph.y >= constrainedMoon.y
+    )
+  ) {
+    constrainedWrongSideFrames += 1;
+  }
+  const mean =
+    constrainedMoonState.glyphs.reduce((total, glyph) => total + glyph.x, 0) /
+    constrainedMoonState.glyphs.length;
+  constrainedMinimumMeanStep = Math.min(constrainedMinimumMeanStep, mean - previousConstrainedMean);
+  previousConstrainedMean = mean;
+  if (constrainedMoonState.completed) {
+    constrainedCompletedAt = frame / 60;
+    break;
+  }
+}
+
+assert.ok(
+  constrainedMoonState.encounters > 0,
+  "the constrained moon should retain physical catches"
+);
+assert.ok(
+  constrainedMinimumDistance >= constrainedMoon.radius,
+  "the constrained phrase should stay outside the opaque disk"
+);
+assert.equal(constrainedMaximumInside, 0, "the constrained moon should hide no letter centers");
+assert.ok(
+  constrainedMaximumVerticalGap < 35,
+  "the constrained phrase should stay locally coherent"
+);
+assert.equal(constrainedWrongSideFrames, 0, "the phrase should keep to the open side of the moon");
+assert.ok(constrainedMinimumMeanStep > 0, "the constrained phrase should keep moving forward");
+assert.ok(
+  constrainedCompletedAt !== null && constrainedCompletedAt < 16,
+  "the constrained phrase should clear the moon without stalling"
+);

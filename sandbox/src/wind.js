@@ -289,6 +289,60 @@
     }
   };
 
+  const chooseCircleSteeringSide = (state, obstacle, radius) => {
+    const glyphRadius = radius - obstacle.radius;
+    const topBound = state.bounds.top + glyphRadius;
+    const bottomBound = state.bounds.bottom - glyphRadius;
+    const topContour = obstacle.y - radius;
+    const bottomContour = obstacle.y + radius;
+    const topFits = topContour >= topBound;
+    const bottomFits = bottomContour <= bottomBound;
+
+    if (topFits && !bottomFits) return -1;
+    if (bottomFits && !topFits) return 1;
+    if (topFits && bottomFits) {
+      return Math.abs(state.baseline - topContour) <= Math.abs(state.baseline - bottomContour)
+        ? -1
+        : 1;
+    }
+
+    return obstacle.y - topBound >= bottomBound - obstacle.y ? -1 : 1;
+  };
+
+  const steerAroundCircles = (state, obstacles, stepDuration) => {
+    const maximumGlyphRadius = state.glyphs.reduce(
+      (maximum, glyph) => Math.max(maximum, getGlyphRadius(glyph)),
+      0
+    );
+
+    obstacles.forEach((obstacle) => {
+      if (obstacle.type !== "circle") return;
+      const steeringRadius = obstacle.radius + maximumGlyphRadius;
+      if (Math.abs(state.baseline - obstacle.y) >= steeringRadius) return;
+      const side = chooseCircleSteeringSide(state, obstacle, steeringRadius);
+
+      state.glyphs.forEach((glyph) => {
+        const glyphRadius = getGlyphRadius(glyph);
+        const radius = obstacle.radius + glyphRadius;
+        const deltaX = glyph.x - obstacle.x;
+        const contourHeight = radius - (0.6 * deltaX * deltaX) / radius;
+        if (contourHeight <= 0) return;
+
+        const contourY = clamp(
+          obstacle.y + side * contourHeight,
+          state.bounds.top + glyphRadius,
+          state.bounds.bottom - glyphRadius
+        );
+        const distanceToContour = contourY - glyph.y;
+        if (distanceToContour * side <= 0) return;
+
+        const nudge = Math.min(Math.abs(distanceToContour), state.drift * stepDuration * 1.55);
+        glyph.y += side * nudge;
+        if (glyph.vy * side < 0) glyph.vy *= 0.55;
+      });
+    });
+  };
+
   const updateStallRecovery = (state) => {
     const checkpointDuration = state.time - state.progressCheckpointTime;
     if (checkpointDuration < 0.65 || !state.glyphs.length) return;
@@ -407,6 +461,7 @@
       });
 
       constrainPhraseSpacing(state, previousXs, stepDuration);
+      steerAroundCircles(state, obstacles, stepDuration);
       updateStallRecovery(state);
     }
 

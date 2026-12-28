@@ -919,6 +919,37 @@ const run = async () => {
   scrollTo(0);
   scheduler.runFrame();
 
+  for (const frameRate of [30, 60, 120]) {
+    for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickSkyCharacter();
+    scene.dispatch("pointermove", {
+      target: scene,
+      clientX: 1050,
+      clientY: 310,
+      pointerType: "mouse",
+    });
+    const stationaryTrialStartedAt = scheduler.now;
+    for (
+      let frame = 0;
+      frame < frameRate * 12 && !scene.classList.contains("is-firefly-cursor");
+      frame += 1
+    ) {
+      scheduler.runFrame(1000 / frameRate);
+    }
+    assert.equal(
+      scene.classList.contains("is-firefly-cursor"),
+      true,
+      `${frameRate}fps stationary far pointer should be caught`
+    );
+    assert.ok(
+      scheduler.now - stationaryTrialStartedAt < 12000,
+      `${frameRate}fps stationary pursuit should converge before the reward`
+    );
+    assert.equal(moonAurora.hidden, true, "stationary pursuit should not earn an aurora");
+    scene.dispatch("pointerleave");
+    assert.equal(scene.classList.contains("is-firefly-cursor"), false);
+    assert.equal(moonFairyField.hidden, true);
+  }
+
   for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickSkyCharacter();
   assert.equal(moonFairyField.hidden, false, "five moon pokes should launch pursuit");
   assert.equal(moonFairyField.children.length, 13);

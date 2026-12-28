@@ -1251,7 +1251,7 @@ const tickMoonFairies = (now) => {
     return;
   }
   let captured = false;
-  const pursuitProgress = Math.min(Math.max((elapsed - 900) / (moonFairyPursuitMs - 1400), 0), 1);
+  const pursuitProgress = Math.min(Math.max((elapsed - 900) / (moonFairyPursuitMs - 2800), 0), 1);
   const pursuitEase = pursuitProgress * pursuitProgress * (3 - 2 * pursuitProgress);
 
   if (mode === "companions" && scenePoint) setMoonFireflyPosition(scenePoint);
