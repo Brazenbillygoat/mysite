@@ -1125,6 +1125,14 @@ const run = async () => {
       false,
       `${frameRate}fps pursuit should not capture during the opening wander`
     );
+    const trailElapsed = scheduler.now - stationaryTrialStartedAt;
+    const trailProgress = Math.min(Math.max((trailElapsed - 900) / (12000 - 2800), 0), 1);
+    const trailEase = trailProgress * trailProgress * (3 - 2 * trailProgress);
+    assert.equal(
+      moonFairyField.children[0].style.getPropertyValue("--trail-opacity"),
+      (0.12 + trailEase * 0.58).toFixed(3),
+      `${frameRate}fps opening wander should preserve the original trail easing`
+    );
     for (
       let frame = 0;
       frame < frameRate * 6 && !scene.classList.contains("is-firefly-cursor");

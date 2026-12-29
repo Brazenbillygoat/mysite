@@ -1529,6 +1529,8 @@ const tickMoonFairies = (now) => {
   let captured = false;
   const chaseElapsed = Math.max(0, elapsed - moonFairyWanderMs);
   const chaseProgress = Math.min(chaseElapsed / (moonFairyPursuitMs - moonFairyWanderMs), 1);
+  const trailProgress = Math.min(Math.max((elapsed - 900) / (moonFairyPursuitMs - 2800), 0), 1);
+  const trailEase = trailProgress * trailProgress * (3 - 2 * trailProgress);
   const homeProgress = Math.min(chaseElapsed / 1000, 1);
   const homeEase = homeProgress * homeProgress * (3 - 2 * homeProgress);
 
@@ -1588,7 +1590,7 @@ const tickMoonFairies = (now) => {
     const angle = Math.atan2(fairy.vy, fairy.vx);
     fairy.element.style.setProperty(
       "--trail-opacity",
-      mode === "companions" ? "0.36" : (0.12 + chaseProgress * 0.58).toFixed(3)
+      mode === "companions" ? "0.36" : (0.12 + trailEase * 0.58).toFixed(3)
     );
     fairy.element.style.transform = `translate3d(${fairy.x}px, ${fairy.y}px, 0) rotate(${angle}rad)`;
 
