@@ -150,7 +150,17 @@ class MockElement extends MockEventTarget {
     return this._clientHeight ?? this.getBoundingClientRect().height;
   }
 
+  get offsetWidth() {
+    if (!this._rect && "glyph" in this.dataset) {
+      return this.hidden && this.collapseWhenHidden ? 0 : this.ownerDocument.glyphWidth;
+    }
+    return this.clientWidth;
+  }
+
   get offsetHeight() {
+    if (!this._rect && "glyph" in this.dataset) {
+      return this.hidden && this.collapseWhenHidden ? 0 : this.ownerDocument.glyphHeight;
+    }
     return this.clientHeight;
   }
 
@@ -250,9 +260,14 @@ class MockElement extends MockEventTarget {
     }
     let source = typeof this._rect === "function" ? this._rect() : this._rect || {};
     if (!this._rect && "glyph" in this.dataset) {
+      const angle = this.ownerDocument.transformGlyphBounds
+        ? Number((this.style.transform || "").match(/rotate\((-?[\d.]+)rad\)/)?.[1] || 0)
+        : 0;
+      const cosine = Math.abs(Math.cos(angle));
+      const sine = Math.abs(Math.sin(angle));
       source = {
-        width: this.ownerDocument.glyphWidth,
-        height: this.ownerDocument.glyphHeight,
+        width: this.ownerDocument.glyphWidth * cosine + this.ownerDocument.glyphHeight * sine,
+        height: this.ownerDocument.glyphWidth * sine + this.ownerDocument.glyphHeight * cosine,
       };
     }
     if (!this._rect && this.parentElement?.classList.contains("forest-line")) {
@@ -305,6 +320,7 @@ class MockDocument extends MockEventTarget {
     this.activeElement = null;
     this.glyphWidth = 10;
     this.glyphHeight = 28;
+    this.transformGlyphBounds = false;
     this.documentElement = new MockElement(this, {
       tagName: "html",
       clientWidth: 1200,
@@ -980,6 +996,37 @@ const run = async () => {
     observedWind.state.glyphs.every((glyph) => glyph.width === 18 && glyph.height === 32),
     "responsive collision radii should use current glyph dimensions"
   );
+  document.transformGlyphBounds = true;
+  const windTimeBeforeRotatedResizes = observedWind.state.time;
+  const windPositionsBeforeRotatedResizes = observedWind.state.glyphs.map((glyph) => glyph.x);
+  for (let resize = 0; resize < 3; resize += 1) {
+    windLayer.children.forEach((glyph) => {
+      glyph.style.transform = "translate3d(0px, 0px, 0) rotate(0.8rad)";
+    });
+    assert.ok(
+      windLayer.children[0].getBoundingClientRect().width > document.glyphWidth + 10,
+      "the resize fixture should expose a misleading rotated bounding box"
+    );
+    window.dispatch("resize");
+    scheduler.runFrame();
+    assert.ok(
+      observedWind.glyphWidths.at(-1).every((width) => width === document.glyphWidth) &&
+        observedWind.glyphHeights.at(-1).every((height) => height === document.glyphHeight),
+      "rotated resizes should retain intrinsic glyph dimensions"
+    );
+  }
+  assert.ok(
+    observedWind.state.time > windTimeBeforeRotatedResizes &&
+      observedWind.state.glyphs.some(
+        (glyph, index) => glyph.x !== windPositionsBeforeRotatedResizes[index]
+      ),
+    "wind should keep moving through repeated rotated resizes"
+  );
+  assert.ok(
+    observedWind.state.glyphs.every((glyph) => glyph.width === 18 && glyph.height === 32),
+    "repeated rotated resizes should not stretch spacing or ridge clearance"
+  );
+  document.transformGlyphBounds = false;
 
   for (let poke = 0; poke < journey.SUN_POKES_TO_FIRE - 1; poke += 1) clickSkyCharacter();
   assert.equal(String(sunCharacter.dataset.pokes), "4");
@@ -1070,9 +1117,17 @@ const run = async () => {
       pointerType: "mouse",
     });
     const stationaryTrialStartedAt = scheduler.now;
+    for (let frame = 0; frame < frameRate * 2 - 1; frame += 1) {
+      scheduler.runFrame(1000 / frameRate);
+    }
+    assert.equal(
+      scene.classList.contains("is-firefly-cursor"),
+      false,
+      `${frameRate}fps pursuit should not capture during the opening wander`
+    );
     for (
       let frame = 0;
-      frame < frameRate * 12 && !scene.classList.contains("is-firefly-cursor");
+      frame < frameRate * 6 && !scene.classList.contains("is-firefly-cursor");
       frame += 1
     ) {
       scheduler.runFrame(1000 / frameRate);
@@ -1082,9 +1137,10 @@ const run = async () => {
       true,
       `${frameRate}fps stationary far pointer should be caught`
     );
+    const stationaryCaptureMs = scheduler.now - stationaryTrialStartedAt;
     assert.ok(
-      scheduler.now - stationaryTrialStartedAt < 12000,
-      `${frameRate}fps stationary pursuit should converge before the reward`
+      stationaryCaptureMs >= 5000 && stationaryCaptureMs <= 7000,
+      `${frameRate}fps stationary pursuit should catch in five to seven seconds (${stationaryCaptureMs})`
     );
     assert.equal(moonAurora.hidden, true, "stationary pursuit should not earn an aurora");
     scene.dispatch("pointerleave");
@@ -1093,6 +1149,48 @@ const run = async () => {
   }
 
   for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickSkyCharacter();
+  const movingTrialStartedAt = scheduler.now;
+  let movingNearestDistance = 0;
+  let movingDistanceFrames = 0;
+  for (let frame = 0; frame < 540 && !scene.classList.contains("is-firefly-cursor"); frame += 1) {
+    const elapsedSeconds = (scheduler.now - movingTrialStartedAt) / 1000;
+    const angle = (Math.PI * 2 * elapsedSeconds) / 6.8;
+    const pointer = {
+      x: 860 + Math.cos(angle) * 132,
+      y: 340 + Math.sin(angle) * 128,
+    };
+    scene.dispatch("pointermove", {
+      target: scene,
+      clientX: pointer.x,
+      clientY: pointer.y,
+      pointerType: "mouse",
+    });
+    scheduler.runFrame();
+    if (elapsedSeconds >= 4) {
+      const nearest = Math.min(
+        ...moonFairyField.children.map((fairy) => {
+          const point = translatedPoint(fairy);
+          return Math.hypot(point.x - pointer.x, point.y - pointer.y);
+        })
+      );
+      movingNearestDistance += nearest;
+      movingDistanceFrames += 1;
+    }
+  }
+  assert.equal(
+    scene.classList.contains("is-firefly-cursor"),
+    true,
+    "the active chase should catch a moderately moving pointer"
+  );
+  assert.ok(
+    movingNearestDistance / movingDistanceFrames < 70,
+    "the active chase should stay close to a moderately moving pointer"
+  );
+  scene.dispatch("pointerleave");
+  assert.equal(moonFairyField.hidden, true);
+
+  for (let poke = 0; poke < journey.MOON_POKES_TO_FAIRIES; poke += 1) clickSkyCharacter();
+  const dodgeStartedAt = scheduler.now;
   assert.equal(moonFairyField.hidden, false, "five moon pokes should launch pursuit");
   assert.equal(moonFairyField.children.length, 13);
   const firstFairy = moonFairyField.children[0];
@@ -1123,19 +1221,18 @@ const run = async () => {
     "pointer exit plus pausing wind should not interrupt the moon chase"
   );
   windToggle.dispatch("click");
-  const dodgePoints = [
-    { x: 1080, y: 110 },
-    { x: 1080, y: 630 },
-    { x: 720, y: 630 },
-    { x: 720, y: 110 },
-  ];
   let previousFairyPoint = null;
   let earlyFairyDistance = 0;
   let earlyFairyFrames = 0;
   let lateFairyDistance = 0;
   let lateFairyFrames = 0;
   for (let frame = 0; frame < 760 && moonAurora.hidden; frame += 1) {
-    const target = dodgePoints[Math.floor(frame / 45) % dodgePoints.length];
+    const elapsedSeconds = (scheduler.now - dodgeStartedAt) / 1000;
+    const angle = (Math.PI * 2 * elapsedSeconds) / 2.1;
+    const target = {
+      x: 865 + Math.cos(angle) * 260,
+      y: 335 + Math.sin(angle) * 225,
+    };
     scene.dispatch("pointermove", {
       target: scene,
       clientX: target.x,
@@ -1163,12 +1260,19 @@ const run = async () => {
         "the moon should remain angry late in an active chase"
       );
     }
+    if (frame === 690) {
+      assert.equal(moonAurora.hidden, true, "the aurora should wait for the full pursuit");
+    }
   }
   assert.ok(
     lateFairyDistance / lateFairyFrames > (earlyFairyDistance / earlyFairyFrames) * 1.35,
     "fairies should accelerate as they home"
   );
   assert.equal(moonAurora.hidden, false, "a full dodge should reveal the aurora");
+  assert.ok(
+    scheduler.now - dodgeStartedAt >= 12000,
+    "the reward should follow two seconds of wandering and ten seconds of pursuit"
+  );
   assert.equal(moonAurora.classList.contains("is-visible"), true);
   assert.equal(moonFairyField.classList.contains("is-aurora-departure"), true);
   assert.equal(sunCharacter.classList.contains("is-moon-angry"), false);

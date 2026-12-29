@@ -1285,6 +1285,7 @@ const pokeSun = (pointer) => {
 };
 
 const moonFairyCount = 13;
+const moonFairyWanderMs = 2000;
 const moonFairyPursuitMs = 12000;
 const moonFairyCompanionMs = 4800;
 
@@ -1526,8 +1527,10 @@ const tickMoonFairies = (now) => {
     return;
   }
   let captured = false;
-  const pursuitProgress = Math.min(Math.max((elapsed - 900) / (moonFairyPursuitMs - 2800), 0), 1);
-  const pursuitEase = pursuitProgress * pursuitProgress * (3 - 2 * pursuitProgress);
+  const chaseElapsed = Math.max(0, elapsed - moonFairyWanderMs);
+  const chaseProgress = Math.min(chaseElapsed / (moonFairyPursuitMs - moonFairyWanderMs), 1);
+  const homeProgress = Math.min(chaseElapsed / 1000, 1);
+  const homeEase = homeProgress * homeProgress * (3 - 2 * homeProgress);
 
   if (mode === "companions" && scenePoint) setMoonFireflyPosition(scenePoint);
 
@@ -1539,11 +1542,16 @@ const tickMoonFairies = (now) => {
     };
     let target = wander;
 
-    if (scenePoint && mode === "pursuit") {
-      const home = Math.min(1, 0.04 + pursuitEase * 0.94 + (index % 4) * 0.01);
+    if (scenePoint && mode === "pursuit" && chaseElapsed > 0) {
+      const approachAngle = fairy.phase + now / 720;
+      const approachRadius = 3 + (index % 4) * 2;
+      const approach = {
+        x: scenePoint.x + Math.cos(approachAngle) * approachRadius,
+        y: scenePoint.y + Math.sin(approachAngle) * approachRadius * 0.72,
+      };
       target = {
-        x: lerp(wander.x, scenePoint.x, home),
-        y: lerp(wander.y, scenePoint.y, home),
+        x: lerp(wander.x, approach.x, homeEase),
+        y: lerp(wander.y, approach.y, homeEase),
       };
     } else if (scenePoint && mode === "companions") {
       const orbit = fairy.phase + now / 1150;
@@ -1553,14 +1561,24 @@ const tickMoonFairies = (now) => {
       };
     }
 
-    const pull = mode === "companions" ? 5.2 : 1.45 + pursuitEase * 8.2;
+    const pull =
+      mode === "companions"
+        ? 5.2
+        : chaseElapsed > 0
+          ? 20 + chaseProgress * 79 + (index % 3) * 1.5
+          : 1.45;
     fairy.vx += (target.x - fairy.x) * delta * pull;
     fairy.vy += (target.y - fairy.y) * delta * pull;
     const damping = Math.pow(0.86, delta * 60);
     fairy.vx *= damping;
     fairy.vy *= damping;
     const speed = Math.hypot(fairy.vx, fairy.vy);
-    const maxSpeed = mode === "companions" ? 105 : 54 + (index % 4) * 5 + pursuitEase * 190;
+    const maxSpeed =
+      mode === "companions"
+        ? 105
+        : chaseElapsed > 0
+          ? 174 + (index % 4) * 7 + chaseProgress * 251
+          : 54 + (index % 4) * 5;
     if (speed > maxSpeed) {
       fairy.vx = (fairy.vx / speed) * maxSpeed;
       fairy.vy = (fairy.vy / speed) * maxSpeed;
@@ -1570,14 +1588,14 @@ const tickMoonFairies = (now) => {
     const angle = Math.atan2(fairy.vy, fairy.vx);
     fairy.element.style.setProperty(
       "--trail-opacity",
-      mode === "companions" ? "0.36" : (0.12 + pursuitEase * 0.58).toFixed(3)
+      mode === "companions" ? "0.36" : (0.12 + chaseProgress * 0.58).toFixed(3)
     );
     fairy.element.style.transform = `translate3d(${fairy.x}px, ${fairy.y}px, 0) rotate(${angle}rad)`;
 
     if (
       mode === "pursuit" &&
       scenePoint &&
-      elapsed > 700 &&
+      elapsed >= moonFairyWanderMs &&
       Math.hypot(fairy.x - scenePoint.x, fairy.y - scenePoint.y) < 14
     ) {
       captured = true;
@@ -2130,10 +2148,10 @@ const startSkiWind = (phrase) => {
   };
 
   const readGlyphMetrics = () =>
-    glyphs.map((element) => {
-      const bounds = element.getBoundingClientRect();
-      return { width: bounds.width, height: bounds.height };
-    });
+    glyphs.map((element) => ({
+      width: element.offsetWidth,
+      height: element.offsetHeight,
+    }));
 
   const measureGlyphMetrics = () => {
     if (!simulation || !glyphMetricsDirty) return;
