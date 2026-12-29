@@ -57,7 +57,25 @@
             <a class="nav-link" href="#contact-info-section-title">Contact</a>
           </li>
           <li class="nav-item">
-            <button class="nav-link ski-wind-toggle" type="button" hidden>Pause wind</button>
+            <button
+              class="nav-link ski-wind-toggle"
+              type="button"
+              aria-label="Wind motion"
+              aria-pressed="true"
+              hidden
+            >
+              Pause wind
+            </button>
+          </li>
+          <li class="nav-item">
+            <button
+              class="nav-link sky-theme-toggle"
+              type="button"
+              aria-label="Night mode"
+              aria-pressed="false"
+            >
+              Nightfall
+            </button>
           </li>
         </ul>
         <div class="contact-links">
@@ -72,6 +90,14 @@
     </nav>
 
     <div class="top-container" id="top">
+      <div class="ski-wind-flight" aria-hidden="true" hidden></div>
+      <div class="moon-fairy-field" aria-hidden="true" hidden></div>
+      <div class="moon-aurora" aria-hidden="true" hidden>
+        <span class="moon-aurora-ribbon moon-aurora-ribbon-one"></span>
+        <span class="moon-aurora-ribbon moon-aurora-ribbon-two"></span>
+        <span class="moon-aurora-ribbon moon-aurora-ribbon-three"></span>
+      </div>
+      <span class="moon-firefly" aria-hidden="true" hidden></span>
       <div
         class="scene-layer sun-character"
         data-x-start="0"
@@ -324,15 +350,32 @@
             <span class="profile-mine-cart-wheel profile-mine-cart-wheel-right"></span>
           </span>
 
-          <aside class="profile-shaft" aria-label="Profile mine lift">
+          <button
+            class="profile-shaft"
+            type="button"
+            aria-label="Lower the mine lift into darkness"
+            aria-describedby="profile-lift-status"
+          >
             <span class="profile-shaft-beam profile-shaft-beam-left" aria-hidden="true"></span>
             <span class="profile-shaft-beam profile-shaft-beam-right" aria-hidden="true"></span>
             <span class="profile-shaft-cable" aria-hidden="true"></span>
-            <span class="profile-lift-car" aria-hidden="true"></span>
+            <span class="profile-lift-car" aria-hidden="true">
+              <span class="profile-lift-drip profile-lift-drip-one"></span>
+              <span class="profile-lift-drip profile-lift-drip-two"></span>
+              <span class="blue-salamander profile-lift-salamander">
+                <span class="blue-salamander-leg blue-salamander-leg-front-left"></span>
+                <span class="blue-salamander-leg blue-salamander-leg-front-right"></span>
+                <span class="blue-salamander-leg blue-salamander-leg-back-left"></span>
+                <span class="blue-salamander-leg blue-salamander-leg-back-right"></span>
+                <span class="blue-salamander-spots"></span>
+                <span class="blue-salamander-eye"></span>
+              </span>
+            </span>
             <span class="profile-info-booth" aria-hidden="true">
               <span class="profile-info-booth-light"></span>
             </span>
-          </aside>
+          </button>
+          <span id="profile-lift-status" class="sr-only" role="status"></span>
 
           <article
             class="profile-room profile-room-hello"
@@ -746,6 +789,16 @@
         <h2 class="work-section-title">My Work</h2>
         <hr class="my-work-hr" />
         <div class="project">
+          <div class="aquifer-details aquifer-details-left" aria-hidden="true">
+            <span class="aquifer-light"></span>
+            <span class="aquifer-bubble aquifer-bubble-one"></span>
+            <span class="aquifer-bubble aquifer-bubble-two"></span>
+            <span class="aquifer-bubble aquifer-bubble-four"></span>
+            <span class="aquifer-cavefish aquifer-fish-one"></span>
+            <span class="aquifer-cavefish aquifer-cavefish-left aquifer-fish-two"></span>
+            <span class="aquifer-cavefish aquifer-fish-three"></span>
+            <span class="aquifer-cavefish aquifer-cavefish-left aquifer-fish-four"></span>
+          </div>
           <a
             class="popup project-presentation-link"
             href="https://www.youtube.com/watch?v=X2MY4EMXBnY"
@@ -817,6 +870,22 @@
         </div>
 
         <div class="project">
+          <div class="aquifer-details aquifer-details-right" aria-hidden="true">
+            <span class="aquifer-light"></span>
+            <span class="aquifer-bubble aquifer-bubble-three"></span>
+            <span class="aquifer-bubble aquifer-bubble-five"></span>
+            <span class="aquifer-cavefish aquifer-cavefish-left aquifer-fish-five"></span>
+            <span class="aquifer-cavefish aquifer-fish-six"></span>
+            <span class="aquifer-cavefish aquifer-cavefish-left aquifer-fish-seven"></span>
+            <span class="blue-salamander aquifer-salamander">
+              <span class="blue-salamander-leg blue-salamander-leg-front-left"></span>
+              <span class="blue-salamander-leg blue-salamander-leg-front-right"></span>
+              <span class="blue-salamander-leg blue-salamander-leg-back-left"></span>
+              <span class="blue-salamander-leg blue-salamander-leg-back-right"></span>
+              <span class="blue-salamander-spots"></span>
+              <span class="blue-salamander-eye"></span>
+            </span>
+          </div>
           <a
             class="popup project-presentation-link"
             href="https://www.youtube.com/watch?v=uhNcH-GwcW0"
@@ -1020,12 +1089,12 @@
       <p>Hyrum Butler</p>
     </div>
 
-    <div class="ski-wind-flight" aria-hidden="true" hidden></div>
-
     <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/popper.js/1.12.9/umd/popper.min.js"></script>
     <script src="https://maxcdn.bootstrapcdn.com/bootstrap/4.0.0/js/bootstrap.min.js"></script>
     <script src="src/jquery.magnific-popup.min.js"></script>
+    <script src="src/journey-state.js"></script>
+    <script src="src/wind.js"></script>
     <script src="src/app.js"></script>
   </body>
 </html>

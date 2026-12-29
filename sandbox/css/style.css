@@ -151,20 +151,22 @@ a:hover {
   opacity: 0.84;
   overflow: hidden;
   pointer-events: none;
-  position: fixed;
-  z-index: 7;
+  position: absolute;
+  z-index: 0;
 }
 
 .ski-wind-flight span {
   left: 0;
   paint-order: stroke fill;
   position: absolute;
-  top: -0.5em;
+  top: 0;
   white-space: pre;
   -webkit-text-stroke: 0.12em #fff9ed;
+  will-change: transform;
 }
 
-.navbar-dark .navbar-nav .ski-wind-toggle {
+.navbar-dark .navbar-nav .ski-wind-toggle,
+.navbar-dark .navbar-nav .sky-theme-toggle {
   background: #18352a;
   border: 0;
   border-radius: 999px;
@@ -176,11 +178,33 @@ a:hover {
   padding: 0.45rem 0.8rem;
 }
 
+.navbar-dark .navbar-nav .sky-theme-toggle {
+  margin-left: 0.35rem;
+}
+
+.sky-theme-toggle::before {
+  background: #ffd978;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px #fff9ed80;
+  content: "";
+  display: inline-block;
+  height: 0.65rem;
+  margin-right: 0.4rem;
+  vertical-align: -0.04rem;
+  width: 0.65rem;
+}
+
+.sky-theme-toggle[aria-pressed="true"]::before {
+  background: #e8e9f3;
+  box-shadow: 0 0 0.55rem #b4c9ff;
+}
+
 .ski-wind-toggle[hidden] {
   display: none;
 }
 
-.ski-wind-toggle:focus-visible {
+.ski-wind-toggle:focus-visible,
+.sky-theme-toggle:focus-visible {
   outline: 2px solid #fff9ed;
   outline-offset: 2px;
 }
@@ -302,22 +326,28 @@ a:hover {
 .top-container.is-sun-night {
   background:
     radial-gradient(circle at 12% 21%, #fff7db 1px, transparent 2px),
+    radial-gradient(circle at 19% 39%, #b7d5ed 1px, transparent 2px),
     radial-gradient(circle at 31% 14%, #fff7db 1px, transparent 2px),
     radial-gradient(circle at 44% 33%, #b7d5ed 1px, transparent 2px),
+    radial-gradient(circle at 53% 8%, #fff7db 1px, transparent 2px),
     radial-gradient(circle at 62% 17%, #fff7db 1px, transparent 2px),
+    radial-gradient(circle at 72% 40%, #fff7db 1px, transparent 2px),
     radial-gradient(circle at 82% 29%, #b7d5ed 1px, transparent 2px),
     radial-gradient(circle at 91% 12%, #fff7db 1px, transparent 2px),
     linear-gradient(180deg, #101b40, #22335d 58%, #48617b);
 }
 
 .is-sun-night .top-cloud,
-.is-sun-night .bottom-cloud,
-.is-sun-night .mountain-img {
+.is-sun-night .bottom-cloud {
   filter: brightness(0.63) saturate(0.75);
 }
 
+.is-sun-night .mountain-img {
+  filter: brightness(0.58) saturate(0.68) hue-rotate(8deg) drop-shadow(0 -5px 12px #b4c9ff24);
+}
+
 .is-sun-night .sun-character {
-  cursor: default;
+  cursor: pointer;
 }
 
 .is-sun-night .sun-img {
@@ -334,11 +364,275 @@ a:hover {
   content: "";
   inset: 10%;
   position: absolute;
+  transition:
+    filter 180ms ease,
+    box-shadow 180ms ease;
+}
+
+.is-sun-night .sun-character .sun-face {
+  opacity: 0;
+}
+
+.is-sun-night .sun-character.is-moon-awakened .sun-face {
+  opacity: 1;
+}
+
+.is-sun-night .sun-character[data-moon-pokes="2"] .sun-mouth,
+.is-sun-night .sun-character[data-moon-pokes="3"] .sun-mouth,
+.is-sun-night .sun-character[data-moon-pokes="4"] .sun-mouth {
+  border-bottom: 0;
+  border-radius: 999px 999px 0 0;
+  border-top: 3px solid #4c526d;
+}
+
+.is-sun-night .sun-character[data-moon-pokes="3"]::before {
+  filter: brightness(0.92) saturate(0.82);
+}
+
+.is-sun-night .sun-character[data-moon-pokes="4"]::before,
+.is-sun-night .sun-character.is-moon-angry::before {
+  box-shadow: 0 0 32px #9eb8ffb8;
+  filter: brightness(0.8) saturate(0.7);
+}
+
+.is-sun-night .sun-character.is-moon-angry .sun-eye {
+  height: 22%;
+  top: 6%;
+}
+
+.is-sun-night .sun-character.is-moon-angry .sun-eye::before {
+  background: #4c526d;
+  border-radius: 4px;
+  content: "";
+  height: 38%;
+  left: -21%;
+  position: absolute;
+  top: -46%;
+  width: 142%;
+  z-index: 1;
+}
+
+.is-sun-night .sun-character.is-moon-angry .sun-eye-left::before {
+  transform: rotate(25deg);
+}
+
+.is-sun-night .sun-character.is-moon-angry .sun-eye-right::before {
+  transform: rotate(-25deg);
+}
+
+.is-sun-night .sun-character.is-moon-angry .sun-mouth {
+  background: linear-gradient(#eef0ff 0 29%, #34384e 30%);
+  border: 2px solid #4c526d;
+  border-radius: 55% 55% 24% 24%;
+  bottom: 16%;
+  height: 32%;
+  width: 51%;
+}
+
+.is-sun-night .cabin-character.is-lit .cabin-window,
+.is-sun-night .cabin-character.is-activated .cabin-window,
+.is-sun-night .supplies-cabin-window {
+  fill: #ffbe55;
+  filter: drop-shadow(0 0 7px #ffb43c);
+}
+
+.moon-fairy-field {
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+}
+
+.moon-fairy {
+  background: hsl(var(--fairy-hue, 204) 92% 94%);
+  border-radius: 50% 50% 45% 45%;
+  box-shadow:
+    0 0 5px hsl(var(--fairy-hue, 204) 90% 86%),
+    0 0 12px hsl(var(--fairy-hue, 204) 88% 72% / 0.56);
+  height: 7px;
+  left: 0;
+  position: absolute;
+  top: 0;
+  width: 4px;
+  will-change: transform;
+}
+
+.moon-fairy-trail {
+  background: linear-gradient(90deg, transparent, hsl(var(--fairy-hue, 204) 92% 76% / 0.82));
+  border-radius: 50%;
+  filter: blur(1px);
+  height: 2px;
+  opacity: var(--trail-opacity, 0.12);
+  position: absolute;
+  right: 2px;
+  top: 3px;
+  transition:
+    opacity 240ms ease,
+    width 420ms ease;
+  width: 18px;
+}
+
+.moon-fairy::before,
+.moon-fairy::after {
+  background: #dff8ffb8;
+  border: 1px solid #f8fdff;
+  border-radius: 70% 20% 70% 20%;
+  content: "";
+  height: 5px;
+  position: absolute;
+  top: 0;
+  transform-origin: 100% 50%;
+  width: 6px;
+}
+
+.moon-fairy::before {
+  right: 2px;
+  transform: rotate(22deg);
+}
+
+.moon-fairy::after {
+  left: 2px;
+  transform: scaleX(-1) rotate(22deg);
+}
+
+.moon-fairy-field:not(.is-static) .moon-fairy::before {
+  animation: moon-fairy-wing-left 480ms ease-in-out infinite alternate;
+}
+
+.moon-fairy-field:not(.is-static) .moon-fairy::after {
+  animation: moon-fairy-wing-right 530ms ease-in-out infinite alternate;
+}
+
+.moon-fairy-field.is-aurora-departure .moon-fairy {
+  animation: moon-fairy-aurora-departure 900ms ease-out forwards;
+}
+
+.moon-fairy-field.is-aurora-departure .moon-fairy-trail {
+  opacity: 0.92;
+  width: 44px;
+}
+
+.moon-aurora {
+  height: 46%;
+  inset: 5% -8% auto;
+  opacity: 0;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  z-index: 1;
+}
+
+.moon-aurora.is-visible {
+  animation: moon-aurora-reward 3.6s ease-in-out both;
+}
+
+.moon-aurora-ribbon {
+  background: linear-gradient(
+    90deg,
+    transparent 2%,
+    #79ffd29c 24%,
+    #8bc8ff9c 49%,
+    #c795ff8f 70%,
+    #ff9bc17d 86%,
+    transparent 98%
+  );
+  border-radius: 50%;
+  filter: blur(7px);
+  height: 22%;
+  left: 4%;
+  opacity: 0.72;
+  position: absolute;
+  transform: rotate(-4deg);
+  width: 92%;
+}
+
+.moon-aurora-ribbon-one {
+  top: 18%;
+}
+
+.moon-aurora-ribbon-two {
+  left: 12%;
+  opacity: 0.54;
+  top: 38%;
+  transform: rotate(5deg);
+  width: 78%;
+}
+
+.moon-aurora-ribbon-three {
+  left: 20%;
+  opacity: 0.38;
+  top: 57%;
+  transform: rotate(-2deg);
+  width: 64%;
+}
+
+.moon-firefly {
+  background: #fff4a6;
+  border: 1px solid #fffbd6;
+  border-radius: 50%;
+  box-shadow:
+    0 0 7px #fff7a8,
+    0 0 17px #d9ff7bb3;
+  height: 8px;
+  left: 0;
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  transform: translate(-50%, -50%);
+  width: 8px;
+  z-index: 11;
+}
+
+.top-container.is-firefly-cursor {
+  cursor: none;
+}
+
+@keyframes moon-fairy-wing-left {
+  to {
+    transform: rotate(58deg) scaleX(0.72);
+  }
+}
+
+@keyframes moon-fairy-wing-right {
+  to {
+    transform: scaleX(-1) rotate(58deg) scaleX(0.72);
+  }
+}
+
+@keyframes moon-fairy-aurora-departure {
+  to {
+    filter: drop-shadow(0 0 9px hsl(var(--fairy-hue, 204) 90% 74%));
+    opacity: 0;
+  }
+}
+
+@keyframes moon-aurora-reward {
+  0%,
+  100% {
+    opacity: 0;
+  }
+
+  18%,
+  72% {
+    opacity: 0.84;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
   .sun-face,
   .sun-eye {
+    transition: none;
+  }
+
+  .moon-fairy::before,
+  .moon-fairy::after,
+  .moon-fairy-field.is-aurora-departure .moon-fairy,
+  .moon-aurora.is-visible {
+    animation: none !important;
+  }
+
+  .moon-fairy-trail {
     transition: none;
   }
 }
@@ -1743,6 +2037,7 @@ a:hover {
   --shaft-beam-base: #51331f;
 
   align-self: stretch;
+  appearance: none;
   background: linear-gradient(
     90deg,
     rgba(28, 20, 15, 0.7),
@@ -1751,11 +2046,26 @@ a:hover {
   );
   border-left: 0.45rem solid rgba(37, 24, 16, 0.9);
   border-right: 0.45rem solid rgba(37, 24, 16, 0.9);
+  border-bottom: 0;
+  border-top: 0;
   box-shadow: inset 0 0 2rem rgba(0, 0, 0, 0.45);
+  color: inherit;
+  cursor: pointer;
+  font: inherit;
   grid-area: shaft;
+  padding: 0;
   position: relative;
   top: -5.75rem;
   z-index: 3;
+}
+
+.profile-shaft:focus-visible {
+  outline: 2px solid #ffd989;
+  outline-offset: 4px;
+}
+
+.profile-shaft[aria-disabled="true"] {
+  cursor: wait;
 }
 
 .profile-shaft-beam,
@@ -1801,6 +2111,22 @@ a:hover {
   width: 5rem;
 }
 
+.profile-cavern.is-profile-lift-descending .profile-lift-car {
+  filter: brightness(0.46);
+  top: 108%;
+  transition:
+    top 1200ms cubic-bezier(0.42, 0, 0.75, 0.38),
+    filter 900ms ease;
+}
+
+.profile-cavern.is-profile-lift-returning .profile-lift-car {
+  filter: brightness(1);
+  top: var(--profile-lift-y);
+  transition:
+    top 1400ms cubic-bezier(0.22, 0.75, 0.28, 1),
+    filter 500ms ease;
+}
+
 .profile-cavern.is-profile-cart-moving .profile-lift-car {
   box-shadow: 0 0 1.1rem rgba(255, 213, 119, 0.18);
 }
@@ -1826,6 +2152,141 @@ a:hover {
   width: 0.9rem;
 }
 
+.profile-shaft:hover .profile-info-booth-light,
+.profile-shaft:focus-visible .profile-info-booth-light {
+  box-shadow:
+    0 0 1.5rem rgba(255, 213, 119, 0.9),
+    0 0 2.6rem rgba(123, 196, 255, 0.34);
+}
+
+.profile-lift-drip {
+  background: #69bde2;
+  border-radius: 50% 50% 55% 55%;
+  bottom: -0.45rem;
+  height: 0.42rem;
+  opacity: 0;
+  position: absolute;
+  width: 0.28rem;
+}
+
+.profile-lift-drip-one {
+  left: 1rem;
+}
+
+.profile-lift-drip-two {
+  right: 0.8rem;
+}
+
+.profile-cavern.is-profile-lift-wet .profile-lift-drip {
+  animation: profile-lift-drip 900ms ease-in 4;
+}
+
+.profile-cavern.is-profile-lift-wet .profile-lift-drip-two {
+  animation-delay: 280ms;
+}
+
+.blue-salamander {
+  background: linear-gradient(180deg, #56b9df 0 38%, #2f84b3 72% 100%);
+  border: 1px solid #174d70;
+  border-radius: 62% 42% 48% 58%;
+  display: block;
+  height: 0.5rem;
+  position: absolute;
+  width: 1.72rem;
+}
+
+.blue-salamander::before {
+  background: #3189b7;
+  clip-path: polygon(0 19%, 100% 52%, 0 86%);
+  content: "";
+  filter: drop-shadow(0 1px 0 #174d70);
+  height: 0.68rem;
+  position: absolute;
+  right: -1.08rem;
+  top: -0.03rem;
+  transform: rotate(14deg);
+  transform-origin: left center;
+  width: 1.2rem;
+}
+
+.blue-salamander::after {
+  background: linear-gradient(90deg, transparent, rgba(170, 240, 255, 0.52), transparent);
+  border-radius: 50%;
+  content: "";
+  height: 0.1rem;
+  left: 0.38rem;
+  position: absolute;
+  top: 0.06rem;
+  width: 0.92rem;
+}
+
+.blue-salamander-leg {
+  background: #2679a7;
+  border-radius: 70% 30% 70% 30%;
+  height: 0.16rem;
+  position: absolute;
+  width: 0.52rem;
+}
+
+.blue-salamander-leg-front-left {
+  left: 0.2rem;
+  top: -0.09rem;
+  transform: rotate(-34deg);
+}
+
+.blue-salamander-leg-front-right {
+  bottom: -0.12rem;
+  left: 0.3rem;
+  transform: rotate(31deg);
+}
+
+.blue-salamander-leg-back-left {
+  right: 0.2rem;
+  top: -0.1rem;
+  transform: rotate(32deg);
+}
+
+.blue-salamander-leg-back-right {
+  bottom: -0.12rem;
+  right: 0.14rem;
+  transform: rotate(-29deg);
+}
+
+.blue-salamander-spots {
+  background: #9cecff;
+  border-radius: 50%;
+  box-shadow:
+    0.36rem 0.06rem 0 #83ddf7,
+    0.72rem -0.02rem 0 #b8f3ff;
+  height: 0.11rem;
+  left: 0.47rem;
+  position: absolute;
+  top: 0.2rem;
+  width: 0.11rem;
+}
+
+.blue-salamander-eye {
+  background: #071c29;
+  border-radius: 50%;
+  height: 0.12rem;
+  left: 0.17rem;
+  position: absolute;
+  top: 0.1rem;
+  width: 0.12rem;
+}
+
+.profile-lift-salamander {
+  left: 1.55rem;
+  opacity: 0;
+  top: -0.62rem;
+  transform: rotate(-3deg);
+  transition: opacity 220ms ease;
+}
+
+.profile-cavern.has-profile-salamander .profile-lift-salamander {
+  opacity: 1;
+}
+
 /* PROFILE SCENE: ROOMS */
 
 .profile-room {
@@ -1845,7 +2306,7 @@ a:hover {
     border-color 180ms ease,
     box-shadow 180ms ease,
     transform 180ms ease;
-  z-index: 2;
+  z-index: 5;
 }
 
 .profile-room:hover,
@@ -1995,6 +2456,22 @@ a:hover {
 
   to {
     transform: rotate(360deg);
+  }
+}
+
+@keyframes profile-lift-drip {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+
+  24% {
+    opacity: 0.82;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translateY(1.2rem) scale(1);
   }
 }
 
@@ -2409,6 +2886,16 @@ a:hover {
   .hello-gear-icon {
     transition-duration: 180ms;
   }
+
+  .profile-lift-car,
+  .profile-lift-salamander {
+    transition: none;
+  }
+
+  .profile-cavern.is-profile-lift-wet .profile-lift-drip {
+    animation: none;
+    opacity: 0.72;
+  }
 }
 
 @media (max-width: 1200px) {
@@ -2614,6 +3101,8 @@ a:hover {
   display: inline-block;
   margin-bottom: 10px;
   width: 25%;
+  position: relative;
+  z-index: 2;
 }
 
 .work-section-title {
@@ -2622,12 +3111,220 @@ a:hover {
   margin-left: 5rem;
   margin-right: 5rem;
   padding-bottom: 2rem;
+  position: relative;
+  z-index: 2;
 }
 
 .portfolio {
   display: inline-block;
   padding-top: 50px;
   text-align: center;
+  width: 100%;
+}
+
+.aquifer-details {
+  height: clamp(7rem, 13vw, 11rem);
+  isolation: isolate;
+  overflow: hidden;
+  pointer-events: none;
+  position: absolute;
+  top: 1rem;
+  width: 22%;
+  z-index: 1;
+}
+
+.aquifer-details-left {
+  left: 2%;
+}
+
+.aquifer-details-right {
+  right: 2%;
+}
+
+.aquifer-light {
+  background: linear-gradient(105deg, transparent, rgba(196, 246, 247, 0.18), transparent);
+  bottom: -10%;
+  height: 120%;
+  opacity: 0.45;
+  position: absolute;
+  top: -10%;
+  transform: rotate(8deg);
+  width: 70%;
+  z-index: 0;
+}
+
+.aquifer-details-left .aquifer-light {
+  left: 5%;
+}
+
+.aquifer-details-right .aquifer-light {
+  right: 5%;
+  transform: rotate(-7deg);
+}
+
+.aquifer-bubble {
+  border: 1px solid rgba(225, 255, 255, 0.64);
+  border-radius: 50%;
+  box-shadow: inset 0 0 0.35rem rgba(255, 255, 255, 0.18);
+  height: 0.65rem;
+  opacity: 0.48;
+  position: absolute;
+  width: 0.65rem;
+  z-index: 3;
+}
+
+.aquifer-bubble-one {
+  left: 20%;
+  top: 72%;
+}
+
+.aquifer-bubble-two {
+  height: 0.42rem;
+  left: 70%;
+  top: 34%;
+  width: 0.42rem;
+}
+
+.aquifer-bubble-three {
+  height: 0.48rem;
+  right: 22%;
+  top: 68%;
+  width: 0.48rem;
+}
+
+.aquifer-bubble-four {
+  height: 0.34rem;
+  left: 44%;
+  top: 18%;
+  width: 0.34rem;
+}
+
+.aquifer-bubble-five {
+  height: 0.38rem;
+  right: 55%;
+  top: 24%;
+  width: 0.38rem;
+}
+
+.aquifer-cavefish {
+  --fish-color: #85a8a2;
+  --fish-scale: 1;
+  --fish-shift-x: 0px;
+  --fish-shift-y: 0px;
+
+  background: var(--fish-color);
+  border-radius: 60% 45% 45% 60%;
+  box-shadow: 0 0 0.4rem rgba(190, 244, 241, 0.28);
+  height: 0.42rem;
+  opacity: 0.55;
+  position: absolute;
+  transform: translate3d(var(--fish-shift-x), var(--fish-shift-y), 0) scale(var(--fish-scale));
+  transform-origin: center;
+  width: 1.25rem;
+  z-index: 3;
+}
+
+.aquifer-cavefish::after {
+  border-bottom: 0.3rem solid transparent;
+  border-right: 0.45rem solid var(--fish-color);
+  border-top: 0.3rem solid transparent;
+  content: "";
+  left: -0.35rem;
+  position: absolute;
+  top: -0.09rem;
+}
+
+.aquifer-cavefish::before {
+  background: #18383b;
+  border-radius: 50%;
+  content: "";
+  height: 0.09rem;
+  position: absolute;
+  right: 0.16rem;
+  top: 0.1rem;
+  width: 0.09rem;
+}
+
+.aquifer-cavefish-left::after {
+  border-left: 0.45rem solid var(--fish-color);
+  border-right: 0;
+  left: auto;
+  right: -0.35rem;
+}
+
+.aquifer-cavefish-left::before {
+  left: 0.16rem;
+  right: auto;
+}
+
+.aquifer-fish-one {
+  left: 9%;
+  top: 32%;
+}
+
+.aquifer-fish-two {
+  --fish-color: #b1c3ae;
+  --fish-scale: 0.72;
+  left: 48%;
+  top: 58%;
+}
+
+.aquifer-fish-three {
+  --fish-color: #6d9e9a;
+  --fish-scale: 0.88;
+  left: 64%;
+  top: 24%;
+}
+
+.aquifer-fish-four {
+  --fish-color: #a8bbb4;
+  --fish-scale: 0.62;
+  left: 25%;
+  top: 67%;
+}
+
+.aquifer-fish-five {
+  --fish-color: #99b9af;
+  --fish-scale: 0.82;
+  left: 8%;
+  top: 26%;
+}
+
+.aquifer-fish-six {
+  --fish-color: #709d91;
+  --fish-scale: 0.68;
+  left: 43%;
+  top: 65%;
+}
+
+.aquifer-fish-seven {
+  --fish-color: #b4c8b8;
+  --fish-scale: 0.58;
+  left: 58%;
+  top: 34%;
+}
+
+.aquifer-salamander {
+  right: 10%;
+  top: 46%;
+  transform: rotate(9deg) scale(1.02);
+  z-index: 3;
+}
+
+.aquifer-details-left.is-visible .aquifer-light {
+  animation: aquifer-light-shift-left 9s ease-in-out 1 both;
+}
+
+.aquifer-details-right.is-visible .aquifer-light {
+  animation: aquifer-light-shift-right 9s ease-in-out 1 both;
+}
+
+.aquifer-details.is-visible .aquifer-bubble {
+  animation: aquifer-bubble-drift 5.8s ease-in-out 2 alternate;
+}
+
+.aquifer-details.is-visible .aquifer-bubble-two {
+  animation-delay: 850ms;
 }
 
 .portfolio-description-divide {
@@ -2646,9 +3343,55 @@ a:hover {
   font-weight: bold;
   min-height: 200px;
   margin: 5% 15% 5%;
-  /* position: relative; */
+  position: relative;
   text-align: center;
   width: 70%;
+  z-index: 2;
+}
+
+@keyframes aquifer-light-shift-left {
+  50% {
+    opacity: 0.68;
+    transform: translateX(2.5vw) rotate(5deg);
+  }
+}
+
+@keyframes aquifer-light-shift-right {
+  50% {
+    opacity: 0.65;
+    transform: translateX(-2.5vw) rotate(-4deg);
+  }
+}
+
+@keyframes aquifer-bubble-drift {
+  to {
+    opacity: 0.2;
+    transform: translate(0.35rem, -2.2rem);
+  }
+}
+
+@media (max-width: 760px) {
+  .aquifer-light,
+  .aquifer-cavefish,
+  .aquifer-bubble-two {
+    display: none;
+  }
+
+  .aquifer-details {
+    width: 18%;
+  }
+
+  .aquifer-salamander {
+    right: 4%;
+    transform: rotate(9deg) scale(0.68);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aquifer-details.is-visible .aquifer-light,
+  .aquifer-details.is-visible .aquifer-bubble {
+    animation: none;
+  }
 }
 
 .project-image {
